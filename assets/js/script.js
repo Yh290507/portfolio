@@ -1,488 +1,2023 @@
-$(function () {
-  const $sections = $('main section[id]');
-  const $navLinks = $('.nav-pill-link');
-  const $mobileMenu = $('#mobile-menu');
+document.addEventListener('DOMContentLoaded', () => {
+  const html = document.documentElement;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  document.body.classList.add('js-motion');
+  const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-  // Introduction courte, passable et jouée une fois par onglet.
-  const introScreen = document.getElementById('intro-screen');
-  const skipIntro = document.getElementById('skip-intro');
-  let introTimer = 0;
-  function playHeroEntrance() {
-    if (reduceMotion) return;
-    document.querySelector('#accueil .hero-copy')?.classList.add('is-visible', 'hero-arrive-left');
-    document.querySelector('#accueil .architecture-sheet')?.classList.add('is-visible', 'hero-arrive-right');
-    const heroTitle = document.querySelector('#accueil h1');
-    heroTitle?.classList.add('hero-title-arrive');
-    heroTitle?.addEventListener('animationend', () => heroTitle.classList.remove('hero-title-arrive'), { once: true });
-  }
-  function dismissIntro() {
-    if (!introScreen?.classList.contains('is-active')) return;
-    window.clearTimeout(introTimer);
-    introScreen.classList.add('is-leaving');
-    document.body.classList.remove('intro-playing');
-    introScreen.setAttribute('aria-hidden', 'true');
-    try { sessionStorage.setItem('portfolio-intro-seen', '1'); } catch {}
-    window.setTimeout(() => {
-      introScreen.classList.remove('is-active', 'is-leaving');
-      document.documentElement.classList.remove('intro-pending');
-      playHeroEntrance();
-    }, reduceMotion ? 0 : 850);
-    document.querySelector('#accueil h1')?.focus({ preventScroll: true });
-  }
-  let introAlreadySeen = true;
-  try { introAlreadySeen = sessionStorage.getItem('portfolio-intro-seen') === '1'; } catch {}
-  if (introScreen && !introAlreadySeen && !reduceMotion) {
-    introScreen.classList.add('is-active');
-    introScreen.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('intro-playing');
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    skipIntro?.focus({ preventScroll: true });
-    introTimer = window.setTimeout(dismissIntro, 2300);
-  } else if (introScreen) {
-    introScreen.remove();
-    document.documentElement.classList.remove('intro-pending');
-    playHeroEntrance();
-  }
-  skipIntro?.addEventListener('click', dismissIntro);
-
-  // Révèle progressivement les sections, cartes et éléments de compétence.
-  const revealTargets = new Set();
-  document.querySelectorAll('main > section').forEach(section => {
-    Array.from(section.children).forEach(child => revealTargets.add(child));
-  });
-  document.querySelectorAll('.reveal, .projet-card-container, .service-card, #cv .case-card, #cv .tech-group, .resume-copy, .resume-document, .tech-panel, #show-contact-form').forEach(element => {
-    if (!element.closest('#contact-form-panel')) revealTargets.add(element);
-  });
-  const revealElements = Array.from(revealTargets).filter(element => !element.matches('#contact-form-panel'));
-  const revealVariants = ['reveal--rise', 'reveal--soft', 'reveal--slide', 'reveal--scale'];
-  revealElements.forEach((element, index) => {
-    element.classList.add('reveal');
-    element.classList.add(revealVariants[index % revealVariants.length]);
-    element.style.setProperty('--reveal-delay', `${Math.min((index % 4) * 65, 195)}ms`);
-  });
-  if ('IntersectionObserver' in window) {
-    const revealObserver = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        entry.target.classList.toggle('is-visible', entry.isIntersecting);
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
-    revealElements.forEach(element => revealObserver.observe(element));
-  } else {
-    revealElements.forEach(element => element.classList.add('is-visible'));
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  const contactSection = document.getElementById('contact');
-  if ('IntersectionObserver' in window && contactSection) {
-    const contactObserver = new IntersectionObserver(([entry]) => {
-      contactSection.classList.toggle('contact-in-view', entry.isIntersecting);
-    }, { threshold: 0.45 });
-    contactObserver.observe(contactSection);
-  }
-
-  // Sur mobile, un appui met temporairement les technologies en pause.
-  document.querySelectorAll('.tech-marquee').forEach(marquee => {
-    let resumeTimer = 0;
-    marquee.addEventListener('pointerdown', event => {
-      if (event.pointerType !== 'touch') return;
-      window.clearTimeout(resumeTimer);
-      marquee.classList.add('is-paused');
-    });
-    marquee.addEventListener('pointerup', event => {
-      if (event.pointerType !== 'touch') return;
-      resumeTimer = window.setTimeout(() => marquee.classList.remove('is-paused'), 2400);
-    });
-    marquee.addEventListener('pointercancel', () => marquee.classList.remove('is-paused'));
-    marquee.addEventListener('pointerleave', () => {
-      if (marquee.classList.contains('is-paused')) {
-        window.clearTimeout(resumeTimer);
-        marquee.classList.remove('is-paused');
-      }
-    });
-  });
-
-  // Une loupe textuelle colore les lettres proches du curseur, sans changer leur contenu.
-  const textLensEnabled = window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion;
-  function prepareTextLens(root = document.body) {
-    if (!textLensEnabled || !root) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        const parent = node.parentElement;
-        if (!node.nodeValue.trim() || !parent || parent.closest('script, style, svg, canvas, input, textarea, select, option, code, pre, [aria-hidden="true"], .cursor-halo, .text-glyph, .text-lens-group')) {
-          return NodeFilter.FILTER_REJECT;
-        }
-        return NodeFilter.FILTER_ACCEPT;
-      }
-    });
-    const textNodes = [];
-    while (walker.nextNode()) textNodes.push(walker.currentNode);
-    textNodes.forEach(node => {
-      const textGroup = document.createElement('span');
-      textGroup.className = 'text-lens-group';
-      Array.from(node.nodeValue).forEach(character => {
-        const glyph = document.createElement('span');
-        glyph.className = 'text-glyph';
-        glyph.textContent = character;
-        textGroup.appendChild(glyph);
-      });
-      const fragment = document.createDocumentFragment();
-      fragment.appendChild(textGroup);
-      node.replaceWith(fragment);
-    });
-  }
-  prepareTextLens();
-
-  const cursorHalo = document.querySelector('.cursor-halo');
-  const cursorTrail = document.querySelector('.cursor-light-trail');
-  const ambientScene = document.getElementById('ambient-scene');
-  let activeLensGroup = null;
-  function clearTextLens() {
-    activeLensGroup?.querySelectorAll(':scope > .text-glyph.is-lens-lit').forEach(glyph => glyph.classList.remove('is-lens-lit'));
-    activeLensGroup = null;
-    cursorHalo?.classList.remove('is-text');
-  }
-  function updateTextLens(x, y) {
-    if (!textLensEnabled) return;
-    const target = document.elementFromPoint(x, y)?.closest('.text-glyph');
-    if (!target) {
-      clearTextLens();
-      return;
-    }
-    const group = target.parentElement;
-    if (activeLensGroup !== group) clearTextLens();
-    activeLensGroup = group;
-    group.querySelectorAll(':scope > .text-glyph').forEach(glyph => {
-      const bounds = glyph.getBoundingClientRect();
-      const distance = Math.hypot(bounds.left + bounds.width / 2 - x, bounds.top + bounds.height / 2 - y);
-      glyph.classList.toggle('is-lens-lit', distance < 68);
-    });
-    cursorHalo?.classList.add('is-text');
-  }
-
-  // Petit anneau de curseur sur ordinateur, désactivé pour le tactile.
-  if (cursorHalo && window.matchMedia('(hover: hover) and (pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    let cursorFrame = 0;
-    window.addEventListener('pointermove', event => {
-      if (event.pointerType !== 'mouse') return;
-      if (cursorFrame) cancelAnimationFrame(cursorFrame);
-      cursorFrame = requestAnimationFrame(() => {
-        cursorHalo.style.setProperty('--cursor-x', `${event.clientX}px`);
-        cursorHalo.style.setProperty('--cursor-y', `${event.clientY}px`);
-        cursorTrail?.style.setProperty('--cursor-x', `${event.clientX}px`);
-        cursorTrail?.style.setProperty('--cursor-y', `${event.clientY}px`);
-        ambientScene?.style.setProperty('--reveal-x', `${event.clientX}px`);
-        ambientScene?.style.setProperty('--reveal-y', `${event.clientY}px`);
-        cursorHalo.classList.add('is-visible');
-        cursorTrail?.classList.add('is-visible');
-        updateTextLens(event.clientX, event.clientY);
-      });
-    }, { passive: true });
-    document.addEventListener('pointerover', event => {
-      if (event.target.closest('a, button, .tech-item, .architecture-sheet, .service-card')) cursorHalo.classList.add('is-active');
-    });
-    document.addEventListener('pointerout', event => {
-      if (event.target.closest('a, button, .tech-item, .architecture-sheet, .service-card')) cursorHalo.classList.remove('is-active');
-    });
-    window.addEventListener('pointerout', event => {
-      if (!event.relatedTarget) {
-        clearTextLens();
-        cursorHalo.classList.remove('is-visible', 'is-active');
-        cursorTrail?.classList.remove('is-visible');
-        ambientScene?.style.removeProperty('--reveal-x');
-        ambientScene?.style.removeProperty('--reveal-y');
-      }
-    });
-    window.addEventListener('blur', clearTextLens);
-  }
-
-  // Inclinaison légère des cartes, uniquement à la souris.
-  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    document.querySelectorAll('.tilt-card, .service-card, .architecture-sheet').forEach(card => {
-      card.addEventListener('pointermove', event => {
-        const bounds = card.getBoundingClientRect();
-        const x = (event.clientX - bounds.left) / bounds.width - 0.5;
-        const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-        const tiltStrength = card.matches('.architecture-sheet') ? 2.6 : card.matches('.service-card') ? 3 : 2;
-        card.style.setProperty('--card-rotate-x', `${(-y * tiltStrength).toFixed(2)}deg`);
-        card.style.setProperty('--card-rotate-y', `${(x * tiltStrength).toFixed(2)}deg`);
-        card.style.setProperty('--pointer-x', `${(x + 0.5) * 100}%`);
-        card.style.setProperty('--pointer-y', `${(y + 0.5) * 100}%`);
-      });
-      card.addEventListener('pointerleave', () => {
-        card.style.removeProperty('--card-rotate-x');
-        card.style.removeProperty('--card-rotate-y');
-        card.style.removeProperty('--pointer-x');
-        card.style.removeProperty('--pointer-y');
-      });
-    });
-  }
-
-  // Menu mobile accessible : état, focus et fermeture après navigation.
-  $('#burger-btn').on('click', function () {
-    const isOpen = $(this).attr('aria-expanded') === 'true';
-    $(this).attr('aria-expanded', String(!isOpen));
-    $(this).attr('aria-label', isOpen ? 'Ouvrir le menu' : 'Fermer le menu');
-    $mobileMenu.toggleClass('is-open', !isOpen).attr('aria-hidden', String(isOpen));
-  });
-
-  $('.mobile-link').on('click', function () {
-    $mobileMenu.removeClass('is-open').attr('aria-hidden', 'true');
-    $('#burger-btn').attr('aria-expanded', 'false').attr('aria-label', 'Ouvrir le menu');
-  });
-
-  // Les liens Projets/CV partagent un alignement précis sous la navigation fixe.
-  $('a[href="#projets"], a[href="#resume"]').on('click', function (event) {
-    const target = document.getElementById(this.hash.slice(1));
-    if (!target) return;
-    event.preventDefault();
-    const headerBottom = document.querySelector('body > header')?.getBoundingClientRect().bottom ?? 0;
-    const targetTop = target.getBoundingClientRect().top + window.scrollY - headerBottom - 16;
-    if (window.location.hash !== this.hash) window.history.pushState({}, '', this.hash);
-    window.scrollTo({ top: Math.max(0, targetTop), behavior: reduceMotion ? 'auto' : 'smooth' });
-  });
-
-  $(document).on('click', function (event) {
-    if (!event.target.closest('#mobile-menu, #burger-btn') && $mobileMenu.hasClass('is-open')) {
-      $mobileMenu.removeClass('is-open').attr('aria-hidden', 'true');
-      $('#burger-btn').attr('aria-expanded', 'false').attr('aria-label', 'Ouvrir le menu');
-    }
-  });
-
-  // Le filtre transforme la carte choisie et rejoue l’entrée des cartes restaurées.
-  const projectsGrid = document.getElementById('projects-grid');
-  let projectFilterTimer = 0;
-  let activeProjectFilter = 'all';
-  $('.filter-btn').on('click', function () {
-    const filter = $(this).data('filter');
-    if (filter === activeProjectFilter) return;
-    activeProjectFilter = filter;
-    $('.filter-btn').removeClass('active-filter').attr('aria-pressed', 'false');
-    $(this).addClass('active-filter').attr('aria-pressed', 'true');
-
-    window.clearTimeout(projectFilterTimer);
-    const cards = Array.from(document.querySelectorAll('.projet-card-container'));
-    if (filter === 'all') {
-      projectsGrid?.classList.add('is-restoring');
-      cards.forEach((card, index) => {
-        card.style.display = '';
-        card.style.removeProperty('--filter-delay');
-        card.classList.remove('is-filtering-out', 'is-featured');
-        card.classList.add('is-restoring-card');
-        card.setAttribute('aria-hidden', 'false');
-        card.removeAttribute('inert');
-        card.style.setProperty('--restore-delay', `${index * 65}ms`);
-      });
-      projectFilterTimer = window.setTimeout(() => {
-        projectsGrid?.classList.remove('is-restoring');
-        cards.forEach(card => {
-          card.classList.remove('is-restoring-card');
-          card.style.removeProperty('--restore-delay');
-        });
-      }, reduceMotion ? 0 : 600);
-      return;
-    }
-
-    projectsGrid?.classList.remove('is-restoring');
-    cards.forEach(card => {
-      card.style.display = '';
-      card.classList.remove('is-restoring-card', 'is-filtering-out', 'is-featured');
-      card.removeAttribute('inert');
-      const matches = card.dataset.categorie === filter;
-      card.setAttribute('aria-hidden', String(!matches));
-      if (matches) {
-        card.classList.add('is-featured');
-      } else {
-        card.setAttribute('inert', '');
-        card.style.setProperty('--filter-delay', `${cards.indexOf(card) * 35}ms`);
-        card.classList.add('is-filtering-out');
-      }
-    });
-    projectFilterTimer = window.setTimeout(() => {
-      cards.filter(card => card.dataset.categorie !== filter).forEach(card => {
-        card.style.display = 'none';
-        card.style.removeProperty('--filter-delay');
-      });
-    }, reduceMotion ? 0 : 300);
-  });
-
-  // Détails des projets.
-  const projectDetails = {
-    comparateur: {
-      title: 'Comparateur de Prix Multi-Enseignes — Abidjan',
-      subtitle: 'Python · architecture MVC · analyse de données',
-      badge: 'Data et algorithmique',
-      desc: 'Application d’analyse comparative des offres de trois enseignes à Abidjan. Le projet indexe les catalogues pour comparer les offres, repérer les écarts de prix et produire des rapports.',
-      tree: ['src/models/        → Objets métier', 'src/services/      → Comparaison et panier', 'src/repositories/  → Lecture CSV, JSON et Excel', 'output/            → Rapports exportés'],
-      points: ['Comparaison des offres entre enseignes.', 'Détection des écarts de prix configurés dans le projet.', 'Exports tabulaires pour consultation et analyse.'],
-      repoUrl: 'https://github.com/Yh290507/Analyse_comparative_Yh'
+  // -------------------------------------------------------
+  // 1. Dictionnaire bilingue FR / EN
+  // -------------------------------------------------------
+  const i18n = {
+    fr: {
+      'nav.home': 'Accueil',
+      'nav.about': 'À propos',
+      'nav.projects': 'Projets',
+      'nav.cv': 'CV',
+      'nav.contact': 'Contact',
+      'nav.menuLabel': 'Navigation',
+      'hero.avail': 'Disponible pour un stage, Grand-Bassam',
+      'hero.title': '<span class="mask-line"><span class="title-line">Je transforme</span></span><span class="mask-line"><span class="title-line">les données en</span></span><span class="mask-line"><span class="title-line title-soft">outils utiles.</span></span>',
+      'hero.desc': "Jean-Horeb Sihouli, étudiant en génie logiciel à l'Institut Ivoirien de Technologie. Applications Python, collecte de données et interfaces web.",
+      'hero.ctaProjects': 'Explorer les projets',
+      'hero.ctaCv': 'Télécharger le CV',
+      'hero.scrollCue': 'Faire défiler',
+      'live.music': 'Dernière écoute',
+      'about.manifesto': "Chaque projet part d'un problème réel. Je découpe le besoin, je structure la logique en couches testables, puis je façonne une interface qui donne envie de s'en servir.",
+      'tl.heading': 'Mon évolution',
+      'tl.sub': "De mes premières lignes en L1 jusqu'au génie logiciel en L2, et le cap sur 2027.",
+      'tl.s1Date': '2024 — 2025 · IIT GRAND-BASSAM',
+      'tl.s1Title': 'De la base à la logique',
+      'tl.s1Badge': 'Licence 1',
+      'tl.s1Desc': "Découverte des fondations de la programmation en C, Python et Java, accompagnée des bases du développement web en HTML, CSS et d'une première approche de JavaScript.",
+      'tl.s2Date': '2025 · TRANSITION L1 → L2',
+      'tl.s2Title': 'Structurer sa méthode',
+      'tl.s2Badge': 'Évolution',
+      'tl.s2Desc': "Après les premières bases, place à la rigueur : apprendre à organiser sa réflexion, structurer son code proprement et passer progressivement des exercices guidés à une vraie autonomie technique.",
+      'tl.s3Date': '2025 — 2026 · EN COURS',
+      'tl.s3Title': 'Monter en puissance en génie logiciel',
+      'tl.s3Badge': 'Licence 2',
+      'tl.s3Desc': "Entrée en L2 avec l'approfondissement de Python et la découverte de frameworks dont Django, l'algorithmique avancée avec la notation Big O, l'architecture logicielle et la conception de ce portfolio.",
+      'tl.s4Date': 'CAP SUR 2027 · PROCHAINE ÉTAPE',
+      'tl.s4Title': 'Stage, travail en équipe et approfondissement',
+      'tl.s4Badge': 'Objectif',
+      'tl.s4Desc': "Intégrer une équipe technique en stage pour préparer l'entrée en milieu professionnel, confronter mes méthodes au terrain et continuer à approfondir mes compétences en développement.",
+      'about.title': 'À propos',
+      'about.bio': "Je suis étudiant en deuxième année de génie logiciel à l'IIT, à Grand-Bassam. Je travaille surtout sur des outils Python orientés données, des architectures propres (MVC, service et dépôt) et des sites web sur mesure.",
+      'about.where': "Grand-Bassam, Côte d'Ivoire",
+      'about.eduTitle': 'Formation',
+      'about.l2Date': '2025 à 2026',
+      'about.l2Title': 'Licence 2, génie logiciel et informatique',
+      'about.l2Desc': 'Conception logicielle (MVC, Clean Architecture), persistance SQL (SQLite, SQL Server, MySQL), tests unitaires, algorithmique.',
+      'about.l1Title': 'Licence 1, tronc commun informatique',
+      'about.l1Desc': 'Algorithmique en C et Python, structures de données, architecture des machines, bases du web et initiation à Flutter.',
+      'about.doTitle': 'Ce que je construis',
+      'about.s1Title': 'Interfaces web',
+      'about.s1Desc': 'Pages responsives en HTML, CSS et JavaScript, pensées autant pour le geste tactile que pour le grand écran.',
+      'about.s2Title': 'Architecture logicielle',
+      'about.s2Desc': 'Code découpé par responsabilités (MVC, service et dépôt) et couvert par des tests Pytest.',
+      'about.s3Title': 'Données et automatisation',
+      'about.s3Desc': "Scripts Python d'extraction, nettoyage et export (CSV, JSON, Excel), connectés à SQLite ou SQL Server.",
+      'about.s4Title': "Design d'interaction",
+      'about.s4Desc': 'Transformer un outil technique en expérience claire, réactive et mémorable.',
+      'projects.title': 'Projets choisis',
+      'projects.hint': 'Défile pour traverser les trois démos',
+      'projects.swipe': 'Glisse ↔',
+      'projects.arch': 'Architecture',
+      'projects.repo': 'Code sur GitHub',
+      'proj.comp.meta': 'Python, architecture MVC, 2026',
+      'proj.comp.title': 'Comparateur de prix',
+      'proj.comp.desc': "Analyse comparative entre Marché Lagune, Baobab Shop et Comptoir Ivoire. Indexation par dictionnaire en O(H + Q), détection automatique des écarts de 10 % ou plus et export des rapports.",
+      'proj.comp.kpi': 'Complexité de recherche',
+      'proj.comp.kpi2': "Seuil d'anomalie",
+      'proj.biblio.meta': 'Python, Service-Repository, SQLite',
+      'proj.biblio.title': 'BiblioIIT',
+      'proj.biblio.desc': "Système de gestion de bibliothèque universitaire conçu pour l'IIT autour d'un fonds de littérature africaine. Interface console, règles de prêt et persistance SQLite strictement découplées.",
+      'proj.biblio.kpi': 'Suite Pytest automatisée',
+      'proj.biblio.kpi2': 'Persistance relationnelle',
+      'proj.amazon.meta': 'Python, Selenium, pipeline ETL',
+      'proj.amazon.title': 'Amazon Web Scraper',
+      'proj.amazon.desc': "Robot d'extraction automatisée qui parcourt les fiches produit Amazon, nettoie les prix, notes et avis clients, puis structure le jeu de données en CSV, JSON ou Excel.",
+      'proj.amazon.kpi': 'CSV, JSON et Excel',
+      'proj.amazon.kpi2': 'Collecte automatisée',
+      'demo.note': "Données d'illustration pour tester la logique en direct.",
+      'demo.pick': 'Choisis un article',
+      'demo.cheapest': 'Le moins cher :',
+      'demo.gap': 'Écart entre enseignes :',
+      'demo.flagged': 'Au-dessus de 10 %, ce produit est signalé dans le rapport.',
+      'demo.notFlagged': 'Sous le seuil de 10 %, rien à signaler.',
+      'demo.scenario': 'Scénario',
+      'demo.sc1': 'Emprunter un livre',
+      'demo.sc2': 'Rendre un livre en retard',
+      'demo.tests': 'Le dépôt inclut 19 tests unitaires.',
+      'demo.format': 'Format de sortie',
+      'demo.table': 'Tableau',
+      'cv.title': 'Curriculum Vitae',
+      'cv.sub': 'Formation, langues, stack technique et activité réelle sur GitHub.',
+      'cv.langTitle': 'Langues',
+      'cv.fr': 'Français',
+      'cv.frLevel': 'Langue maternelle',
+      'cv.en': 'Anglais',
+      'cv.enLevel': 'Technique et professionnel, B1 à B2',
+      'cv.workTitle': 'Méthode',
+      'cv.w1Title': 'Collaboration',
+      'cv.w1': 'Workflow Git et GitHub, code lisible et revu en équipe.',
+      'cv.w2Title': 'Qualité logicielle',
+      'cv.w2': 'Tests automatisés avec Pytest et architecture en couches.',
+      'cv.docTitle': 'CV complet',
+      'cv.docDesc': 'Institut Ivoirien de Technologie, Licence 2 génie logiciel, Grand-Bassam.',
+      'cv.quickPreview': 'Aperçu rapide du CV',
+      'cv.download': 'Télécharger le PDF',
+      'cv.preview': 'Ouvrir dans un onglet',
+      'pdf.title': 'Curriculum Vitae — Jean-Horeb Sihouli',
+      'cmd.placeholder': 'Rechercher une section, un projet ou une action...',
+      'gh.title': 'Activité GitHub récente',
+      'gh.link': '@Yh290507 sur GitHub',
+      'gh.updated': 'Mis à jour le',
+      'gh.langs': 'Langages, en nombre de dépôts',
+      'contact.title': 'Parlons de votre projet',
+      'contact.sub': "Une idée d'application, un besoin en données ou une offre de stage ? Écrivez-moi directement.",
+      'contact.writeTo': "M'écrire à",
+      'contact.followMe': 'Me suivre',
+      'contact.copy': 'Copier',
+      'contact.copied': 'Copié',
+      'contact.toggleOpen': 'Ouvrir le formulaire',
+      'contact.toggleClose': 'Fermer le formulaire',
+      'contact.pName': 'Votre nom',
+      'contact.pEmail': 'Votre e-mail',
+      'contact.pMsg': 'Détails du projet, contexte, ce dont vous avez besoin',
+      'contact.optType0': 'Type de projet',
+      'contact.optType1': 'Stage technique',
+      'contact.optType2': 'Application web ou portfolio',
+      'contact.optType3': 'Script Python, données ou scraping',
+      'contact.optType4': 'Autre demande',
+      'contact.optTime0': 'Délai souhaité',
+      'contact.optTime1': 'Dès que possible',
+      'contact.optTime2': 'Dans 1 à 2 mois',
+      'contact.optTime3': 'Flexible',
+      'contact.send': 'Envoyer',
+      'contact.sent': "Votre messagerie va s'ouvrir avec le message prérempli.",
+      'modal.tree': 'Arborescence',
+      'modal.points': 'Points techniques',
+      'modal.close': 'Fermer',
+      'custom.title': 'Fais-en le tien',
+      'custom.bg': 'Fond',
+      'custom.finish': 'Finition des surfaces',
+      'custom.frosted': 'Verre dépoli',
+      'custom.flat': 'Plat',
+      'custom.radius': 'Arrondi',
+      'custom.grain': 'Grain',
+      'custom.reset': 'Réinitialiser'
     },
-    biblio: {
-      title: 'BiblioIIT — Gestion de bibliothèque universitaire',
-      subtitle: 'Python · services et dépôts · SQLite',
-      badge: 'Génie logiciel et SQL',
-      desc: 'Système de gestion de bibliothèque développé pour l’IIT. Le programme sépare les règles métier de l’accès aux données et utilise SQLite pour la persistance.',
-      tree: ['console.py         → Interface terminal', 'service.py         → Cas d’usage', 'regles.py          → Règles métier', 'depot_sqlite.py    → Accès SQLite'],
-      points: ['Architecture Service-Repository.', 'Règles de prêt et gestion des retards.', 'Le dépôt indique 19 tests unitaires.'],
-      repoUrl: 'https://github.com/Yh290507/yh_biblioIIT'
-    },
-    amazon: {
-      title: 'Amazon Web Scraper',
-      subtitle: 'Python · Selenium · extraction de données',
-      badge: 'Web scraping',
-      desc: 'Projet Python d’extraction et de parsing de pages produits. Les données récupérées sont nettoyées puis exportées dans des formats structurés.',
-      tree: ['scraper.py         → Navigation et extraction via Selenium', 'parser.py          → Lecture des pages', 'data_cleaner.py    → Nettoyage des valeurs', 'output/            → Exports CSV, JSON et Excel'],
-      points: ['Navigation automatisée avec Selenium.', 'Nettoyage et normalisation des valeurs.', 'Exports CSV, JSON et Excel.'],
-      repoUrl: 'https://github.com/Yh290507/YH_amazon_scraper'
+    en: {
+      'nav.home': 'Home',
+      'nav.about': 'About',
+      'nav.projects': 'Projects',
+      'nav.cv': 'Resume',
+      'nav.contact': 'Contact',
+      'nav.menuLabel': 'Navigation',
+      'hero.avail': 'Open to an internship, Grand-Bassam',
+      'hero.title': '<span class="mask-line"><span class="title-line">Turning raw</span></span><span class="mask-line"><span class="title-line">data into</span></span><span class="mask-line"><span class="title-line title-soft">useful tools.</span></span>',
+      'hero.desc': 'Jean-Horeb Sihouli, software engineering student at Institut Ivoirien de Technologie. Python applications, data collection and web interfaces.',
+      'hero.ctaProjects': 'Explore projects',
+      'hero.ctaCv': 'Download resume',
+      'hero.scrollCue': 'Scroll to explore',
+      'live.music': 'Last played',
+      'about.manifesto': 'Every project starts from a real problem. I break down the need, structure the logic into testable layers, and shape an interface people enjoy using.',
+      'tl.heading': 'My progression',
+      'tl.sub': 'From my first fundamentals in Year 1 to software engineering in Year 2, looking ahead to 2027.',
+      'tl.s1Date': '2024 — 2025 · IIT GRAND-BASSAM',
+      'tl.s1Title': 'From basics to logic',
+      'tl.s1Badge': 'Year 1',
+      'tl.s1Desc': 'Learning programming fundamentals in C, Python and Java, alongside web development basics in HTML, CSS and an introduction to JavaScript.',
+      'tl.s2Date': '2025 · YEAR 1 → YEAR 2',
+      'tl.s2Title': 'Structuring my approach',
+      'tl.s2Badge': 'Growth',
+      'tl.s2Desc': 'Building on those first foundations with discipline: learning to structure my thinking, write cleaner code and move steadily from guided coursework to real technical autonomy.',
+      'tl.s3Date': '2025 — 2026 · IN PROGRESS',
+      'tl.s3Title': 'Leveling up in software engineering',
+      'tl.s3Badge': 'Year 2',
+      'tl.s3Desc': 'Stepping into Year 2 by going deeper into Python and frameworks including Django, tackling advanced algorithms with Big O notation, software architecture and designing this portfolio.',
+      'tl.s4Date': 'HEADING TO 2027 · NEXT STEP',
+      'tl.s4Title': 'Internship, teamwork and deeper mastery',
+      'tl.s4Badge': 'Goal',
+      'tl.s4Desc': 'Joining an engineering team for an internship to prepare for professional practice, test my methods on real products and keep deepening my development skills.',
+      'about.title': 'About',
+      'about.bio': 'I am a second-year software engineering student at IIT in Grand-Bassam. I build data-oriented Python tools, clean architectures (MVC, service and repository) and bespoke web interfaces.',
+      'about.where': "Grand-Bassam, Côte d'Ivoire",
+      'about.eduTitle': 'Education',
+      'about.l2Date': '2025 to 2026',
+      'about.l2Title': 'Bachelor year 2, software engineering and CS',
+      'about.l2Desc': 'Software design (MVC, Clean Architecture), SQL persistence (SQLite, SQL Server, MySQL), unit testing, algorithms.',
+      'about.l1Title': 'Bachelor year 1, computer science core',
+      'about.l1Desc': 'Algorithms in C and Python, data structures, computer architecture, web fundamentals and Flutter basics.',
+      'about.doTitle': 'What I build',
+      'about.s1Title': 'Web interfaces',
+      'about.s1Desc': 'Responsive pages in HTML, CSS and JavaScript, crafted equally for touch gestures and large screens.',
+      'about.s2Title': 'Software architecture',
+      'about.s2Desc': 'Code separated by responsibility (MVC, service and repository) and backed by Pytest suites.',
+      'about.s3Title': 'Data and automation',
+      'about.s3Desc': 'Python scripts for extraction, cleaning and export (CSV, JSON, Excel), wired to SQLite or SQL Server.',
+      'about.s4Title': 'Interaction design',
+      'about.s4Desc': 'Turning a technical tool into a clear, responsive and memorable experience.',
+      'projects.title': 'Selected projects',
+      'projects.hint': 'Scroll to glide across the three demos',
+      'projects.swipe': 'Swipe ↔',
+      'projects.arch': 'Architecture',
+      'projects.repo': 'Code on GitHub',
+      'proj.comp.meta': 'Python, MVC architecture, 2026',
+      'proj.comp.title': 'Price comparator',
+      'proj.comp.desc': 'Comparative analysis across Marché Lagune, Baobab Shop and Comptoir Ivoire. Dictionary indexing in O(H + Q), automatic detection of gaps of 10% or more and structured report export.',
+      'proj.comp.kpi': 'Lookup complexity',
+      'proj.comp.kpi2': 'Anomaly threshold',
+      'proj.biblio.meta': 'Python, Service-Repository, SQLite',
+      'proj.biblio.title': 'BiblioIIT',
+      'proj.biblio.desc': 'University library management system built for IIT around an African literature catalog. Console interface, lending rules and SQLite persistence cleanly decoupled.',
+      'proj.biblio.kpi': 'Automated Pytest suite',
+      'proj.biblio.kpi2': 'Relational persistence',
+      'proj.amazon.meta': 'Python, Selenium, ETL pipeline',
+      'proj.amazon.title': 'Amazon Web Scraper',
+      'proj.amazon.desc': 'Automated extraction bot that browses Amazon product pages, cleans prices, ratings and customer reviews, and exports structured datasets to CSV, JSON or Excel.',
+      'proj.amazon.kpi': 'CSV, JSON and Excel',
+      'proj.amazon.kpi2': 'Automated collection',
+      'demo.note': 'Illustrative sample data to test the logic live.',
+      'demo.pick': 'Pick an item',
+      'demo.cheapest': 'Cheapest:',
+      'demo.gap': 'Gap between stores:',
+      'demo.flagged': 'Above 10%, this item is flagged in the report.',
+      'demo.notFlagged': 'Below the 10% threshold, nothing to flag.',
+      'demo.scenario': 'Scenario',
+      'demo.sc1': 'Borrow a book',
+      'demo.sc2': 'Return a book late',
+      'demo.tests': 'The repository includes 19 unit tests.',
+      'demo.format': 'Output format',
+      'demo.table': 'Table',
+      'cv.title': 'Curriculum Vitae',
+      'cv.sub': 'Education, languages, tech stack and live GitHub activity.',
+      'cv.langTitle': 'Languages',
+      'cv.fr': 'French',
+      'cv.frLevel': 'Native speaker',
+      'cv.en': 'English',
+      'cv.enLevel': 'Technical and professional, B1 to B2',
+      'cv.workTitle': 'Approach',
+      'cv.w1Title': 'Collaboration',
+      'cv.w1': 'Git and GitHub workflow, readable and peer-reviewed code.',
+      'cv.w2Title': 'Software quality',
+      'cv.w2': 'Automated Pytest testing and layered architecture.',
+      'cv.docTitle': 'Full resume',
+      'cv.docDesc': 'Institut Ivoirien de Technologie, Year 2 software engineering, Grand-Bassam.',
+      'cv.quickPreview': 'Quick PDF preview',
+      'cv.download': 'Download PDF',
+      'cv.preview': 'Open in a new tab',
+      'pdf.title': 'Curriculum Vitae — Jean-Horeb Sihouli',
+      'cmd.placeholder': 'Search a section, project or action...',
+      'gh.title': 'Recent GitHub activity',
+      'gh.link': '@Yh290507 on GitHub',
+      'gh.updated': 'Updated',
+      'gh.langs': 'Languages, by repository count',
+      'contact.title': "Let's talk about your project",
+      'contact.sub': 'An app idea, a data need or an internship offer? Write to me directly.',
+      'contact.writeTo': 'Write to me at',
+      'contact.followMe': 'Follow me',
+      'contact.copy': 'Copy',
+      'contact.copied': 'Copied',
+      'contact.toggleOpen': 'Open the form',
+      'contact.toggleClose': 'Close the form',
+      'contact.pName': 'Your name',
+      'contact.pEmail': 'Your e-mail',
+      'contact.pMsg': 'Project details, context, what you need',
+      'contact.optType0': 'Project type',
+      'contact.optType1': 'Technical internship',
+      'contact.optType2': 'Web app or portfolio',
+      'contact.optType3': 'Python script, data or scraping',
+      'contact.optType4': 'Other inquiry',
+      'contact.optTime0': 'Desired timeline',
+      'contact.optTime1': 'As soon as possible',
+      'contact.optTime2': 'In 1 to 2 months',
+      'contact.optTime3': 'Flexible',
+      'contact.send': 'Send',
+      'contact.sent': 'Your mail client will open with the pre-filled message.',
+      'modal.tree': 'File tree',
+      'modal.points': 'Technical highlights',
+      'modal.close': 'Close',
+      'custom.title': 'Make it yours',
+      'custom.bg': 'Background',
+      'custom.finish': 'Surface finish',
+      'custom.frosted': 'Frosted',
+      'custom.flat': 'Flat',
+      'custom.radius': 'Corner radius',
+      'custom.grain': 'Grain',
+      'custom.reset': 'Reset'
     }
   };
 
-  const projectModal = document.getElementById('project-modal');
-  let modalTrigger = null;
-  let modalCloseTimer = 0;
-  $('.open-modal-btn').on('click', function () {
-    const data = projectDetails[$(this).data('project')];
-    if (!data) return;
+  let currentLang = 'fr';
+  try {
+    const savedLang = localStorage.getItem('yh-lang');
+    if (savedLang === 'fr' || savedLang === 'en') currentLang = savedLang;
+  } catch {}
+  const t = key => i18n[currentLang][key] ?? key;
 
-    modalTrigger = this;
-    window.clearTimeout(modalCloseTimer);
-    $('#modal-title').text(data.title);
-    $('#modal-subtitle').text(data.subtitle);
-    $('#modal-badge').text(data.badge);
-    $('#modal-desc').text(data.desc);
-    $('#modal-tree').empty();
-    data.tree.forEach(line => $('<p>').addClass('font-mono text-[11px] text-muted').text(line).appendTo('#modal-tree'));
-    $('#modal-points').empty();
-    data.points.forEach(point => $('<li>').addClass('text-xs text-muted leading-relaxed').text(point).appendTo('#modal-points'));
-    $('#modal-repo-link').attr('href', data.repoUrl);
-    prepareTextLens(document.getElementById('project-modal'));
-    projectModal?.setAttribute('aria-hidden', 'false');
-    $('#project-modal').removeClass('hidden').addClass('flex');
-    $('body').addClass('overflow-hidden');
-    requestAnimationFrame(() => projectModal?.classList.add('is-open'));
-    $('#close-modal-btn').trigger('focus');
-  });
-
-  function closeModal() {
-    if (!projectModal || projectModal.classList.contains('hidden')) return;
-    projectModal.classList.remove('is-open');
-    projectModal.setAttribute('aria-hidden', 'true');
-    $('body').removeClass('overflow-hidden');
-    modalTrigger?.focus({ preventScroll: true });
-    modalCloseTimer = window.setTimeout(() => {
-      projectModal.classList.add('hidden');
-      projectModal.classList.remove('flex');
-    }, reduceMotion ? 0 : 320);
-  }
-  $('#close-modal-btn, #close-modal-footer, #modal-backdrop-close').on('click', closeModal);
-  $(document).on('keydown', function (event) {
-    if (introScreen?.classList.contains('is-active')) {
-      if (event.key === 'Escape') dismissIntro();
-      if (event.key === 'Tab') {
-        event.preventDefault();
-        skipIntro?.focus();
+  // -------------------------------------------------------
+  // 2. Données d'architecture pour la modale
+  // -------------------------------------------------------
+  const projectsMeta = {
+    comparateur: {
+      repoUrl: 'https://github.com/Yh290507/Analyse_comparative_Yh',
+      tree: [
+        'src/models/        Objets métier',
+        'src/services/      Comparaison et panier',
+        'src/repositories/  Lecture CSV, JSON et Excel',
+        'output/            Rapports exportés'
+      ],
+      fr: {
+        title: 'Comparateur de prix multi-enseignes',
+        subtitle: 'Python, Pandas, architecture MVC',
+        desc: "Application Python en MVC qui compare les prix de trois enseignes à Abidjan : Marché Lagune, Baobab Shop et Comptoir Ivoire. L'indexation par dictionnaire maintient la recherche en O(H + Q).",
+        points: [
+          'Indexation par dictionnaire, complexité O(H + Q).',
+          'Détection automatique des anomalies de prix (≥ 10 %).',
+          'Exports tabulaires automatisés en CSV et Excel.'
+        ]
+      },
+      en: {
+        title: 'Multi-store price comparator',
+        subtitle: 'Python, Pandas, MVC architecture',
+        desc: 'Python MVC application comparing prices across three stores in Abidjan: Marché Lagune, Baobab Shop and Comptoir Ivoire. Dictionary indexing keeps lookups at O(H + Q).',
+        points: [
+          'Dictionary indexing with O(H + Q) lookup complexity.',
+          'Automatic price anomaly detection (≥ 10%).',
+          'Automated tabular exports in CSV and Excel.'
+        ]
       }
+    },
+    biblio: {
+      repoUrl: 'https://github.com/Yh290507/yh_biblioIIT',
+      tree: [
+        'console.py         Interface terminal',
+        'service.py         Cas d\'usage',
+        'regles.py          Règles métier',
+        'depot_sqlite.py    Persistance SQLite'
+      ],
+      fr: {
+        title: 'BiblioIIT, bibliothèque universitaire',
+        subtitle: 'Python, Service-Repository, SQLite',
+        desc: "Application de gestion de bibliothèque universitaire pour l'IIT. L'interface console, les règles de prêt et l'accès SQLite sont strictement découplés et vérifiés par 19 tests.",
+        points: [
+          'Architecture découplée Service-Repository.',
+          'Règles de prêt et gestion des retards isolées dans regles.py.',
+          'Suite de 19 tests unitaires Pytest.'
+        ]
+      },
+      en: {
+        title: 'BiblioIIT, university library',
+        subtitle: 'Python, Service-Repository, SQLite',
+        desc: 'University library management app for IIT. Console interface, lending rules and SQLite data access are cleanly decoupled and covered by 19 tests.',
+        points: [
+          'Decoupled Service-Repository architecture.',
+          'Lending rules and overdue handling isolated in regles.py.',
+          'Suite of 19 automated Pytest unit tests.'
+        ]
+      }
+    },
+    amazon: {
+      repoUrl: 'https://github.com/Yh290507/YH_amazon_scraper',
+      tree: [
+        'scraper.py         Navigation et extraction (Selenium)',
+        'parser.py          Lecture des pages HTML',
+        'data_cleaner.py    Nettoyage et normalisation',
+        'output/            Exports CSV, JSON et Excel'
+      ],
+      fr: {
+        title: 'Amazon Web Scraper',
+        subtitle: 'Python, Selenium, ETL',
+        desc: 'Script Python avec Selenium qui parcourt des pages produit Amazon, extrait titres, prix, notes et avis clients, normalise les données et exporte en CSV, JSON et Excel.',
+        points: [
+          'Navigation et extraction automatisées via Selenium.',
+          'Pipeline de nettoyage et normalisation des valeurs.',
+          'Exports multi-formats : CSV, JSON et Excel.'
+        ]
+      },
+      en: {
+        title: 'Amazon Web Scraper',
+        subtitle: 'Python, Selenium, ETL',
+        desc: 'Python script powered by Selenium that walks Amazon product pages, extracts titles, prices, ratings and reviews, cleans values and exports to CSV, JSON and Excel.',
+        points: [
+          'Automated browsing and extraction via Selenium.',
+          'Value cleaning and normalization pipeline.',
+          'Multi-format exports: CSV, JSON and Excel.'
+        ]
+      }
+    }
+  };
+
+  // -------------------------------------------------------
+  // 3. Scène 3D Three.js : Monogramme YH sculpté en obsidienne
+  // -------------------------------------------------------
+  let hero3dScrollProgress = 0;
+
+  function initHero3D() {
+    const canvas = $('#hero-3d');
+    const fallback = $('#hero-3d-fallback');
+    if (!canvas) return;
+
+    const showFallback = () => {
+      canvas.style.display = 'none';
+      if (fallback) fallback.hidden = false;
+    };
+
+    if (reduceMotion || typeof window.THREE === 'undefined') {
+      showFallback();
       return;
     }
-    if (event.key === 'Escape' && projectModal && !projectModal.classList.contains('hidden')) {
-      closeModal();
-    }
-    if (event.key === 'Escape') {
-      $mobileMenu.removeClass('is-open').attr('aria-hidden', 'true');
-      $('#burger-btn').attr('aria-expanded', 'false').attr('aria-label', 'Ouvrir le menu');
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    } catch {
+      showFallback();
+      return;
     }
 
-    if (event.key === 'Tab' && projectModal && !projectModal.classList.contains('hidden')) {
-      const focusable = projectModal.querySelectorAll('a[href], button:not([disabled]), [tabindex="0"]');
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-    }
-  });
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    camera.position.set(0, 0, 9.2);
 
-  // Le formulaire s’ouvre et se replie depuis la section Contact.
-  let contactFormCloseTimer = 0;
-  function setContactFormOpen(open, focusField = false) {
-    const panel = document.getElementById('contact-form-panel');
-    const trigger = document.getElementById('show-contact-form');
-    if (!panel || !trigger) return;
-    window.clearTimeout(contactFormCloseTimer);
-    trigger.setAttribute('aria-expanded', String(open));
-    trigger.classList.toggle('is-complete', open);
-    trigger.querySelector('.contact-button-label').textContent = open ? 'Masquer le formulaire' : 'Remplir le formulaire de contact';
-    panel.setAttribute('aria-hidden', String(!open));
-    if (open) {
-      panel.hidden = false;
-      prepareTextLens(panel);
-      requestAnimationFrame(() => panel.classList.add('is-open'));
-      panel.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
-      if (focusField) window.setTimeout(() => document.getElementById('name')?.focus({ preventScroll: true }), reduceMotion ? 0 : 300);
+    const group = new THREE.Group();
+    scene.add(group);
+
+    // Matériau obsidienne sombre métallique qui accroche la lumière du curseur
+    const obsidianMat = new THREE.MeshStandardMaterial({
+      color: 0x16161b,
+      metalness: 0.92,
+      roughness: 0.18
+    });
+
+    const wireMat = new THREE.MeshStandardMaterial({
+      color: 0xd4d4dc,
+      metalness: 0.95,
+      roughness: 0.22,
+      transparent: true,
+      opacity: 0.45
+    });
+
+    // Construire le monogramme 3D "YH" par géométrie extrudée (aucun fichier font JSON externe requis)
+    const extrudeOpts = {
+      depth: 0.36,
+      bevelEnabled: true,
+      bevelSegments: 4,
+      steps: 1,
+      bevelSize: 0.045,
+      bevelThickness: 0.045
+    };
+
+    // Lettre Y (polygone architectural net)
+    const yShape = new THREE.Shape();
+    yShape.moveTo(-1.85, 1.35);
+    yShape.lineTo(-1.35, 1.35);
+    yShape.lineTo(-0.85, 0.28);
+    yShape.lineTo(-0.35, 1.35);
+    yShape.lineTo(0.15, 1.35);
+    yShape.lineTo(-0.62, -0.15);
+    yShape.lineTo(-0.62, -1.35);
+    yShape.lineTo(-1.08, -1.35);
+    yShape.lineTo(-1.08, -0.15);
+    yShape.closePath();
+
+    // Lettre H
+    const hShape = new THREE.Shape();
+    hShape.moveTo(0.45, 1.35);
+    hShape.lineTo(0.92, 1.35);
+    hShape.lineTo(0.92, 0.22);
+    hShape.lineTo(1.78, 0.22);
+    hShape.lineTo(1.78, 1.35);
+    hShape.lineTo(2.25, 1.35);
+    hShape.lineTo(2.25, -1.35);
+    hShape.lineTo(1.78, -1.35);
+    hShape.lineTo(1.78, -0.22);
+    hShape.lineTo(0.92, -0.22);
+    hShape.lineTo(0.92, -1.35);
+    hShape.lineTo(0.45, -1.35);
+    hShape.closePath();
+
+    const yMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(yShape, extrudeOpts), obsidianMat);
+    const hMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(hShape, extrudeOpts), obsidianMat);
+    yMesh.position.set(-0.2, 0, -0.18);
+    hMesh.position.set(-0.2, 0, -0.18);
+    group.add(yMesh, hMesh);
+
+    // Anneaux métalliques orbitaux sculpturaux autour du monogramme
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.018, 16, 120), wireMat);
+    ring1.rotation.set(Math.PI * 0.38, Math.PI * 0.14, 0);
+    group.add(ring1);
+
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.35, 0.012, 16, 120), wireMat);
+    ring2.rotation.set(-Math.PI * 0.28, -Math.PI * 0.22, Math.PI * 0.12);
+    group.add(ring2);
+
+    // Particules 3D subtiles en profondeur autour de YH
+    const pCount = 90;
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      const r = 3.2 + Math.random() * 4.2;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      pPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.72;
+      pPos[i * 3 + 2] = r * Math.cos(phi) * 0.85;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.036,
+      transparent: true,
+      opacity: 0.55
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    group.add(particles);
+
+    // Éclairage dynamique : lumière ambiante faible + rim light + lampe torche liée à la souris
+    scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+
+    const rimLight = new THREE.DirectionalLight(0xe4e4ec, 1.4);
+    rimLight.position.set(-5, 4, 3);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0x9ca3af, 0.7);
+    fillLight.position.set(5, -4, 2);
+    scene.add(fillLight);
+
+    const cursorLight = new THREE.PointLight(0xffffff, 3.4, 18);
+    cursorLight.position.set(0, 0, 5.2);
+    scene.add(cursorLight);
+
+    // Positionnement décalé sur desktop pour équilibrer la titraille
+    let baseScale = 1;
+    let introScale = 0.72;
+    function resize() {
+      const wrap = $('#hero-canvas-wrap');
+      if (!wrap) return;
+      const w = wrap.clientWidth || window.innerWidth;
+      const h = wrap.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      group.position.x = w >= 920 ? 2.45 : 0;
+      baseScale = w >= 920 ? 0.95 : w >= 640 ? 0.72 : 0.54;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let spinAngle = 0;
+    let spinVel = 0;
+    let heroVisible = true;
+
+    if (canHover) {
+      window.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse') return;
+        targetX = (e.clientX / window.innerWidth) * 2 - 1;
+        targetY = -((e.clientY / window.innerHeight) * 2 - 1);
+      }, { passive: true });
+    }
+
+    // Impulsion de rotation interactive au clic dans l'espace libre du Hero
+    $('#accueil')?.addEventListener('click', e => {
+      if (e.target.closest('a, button, .hero-spotify-card')) return;
+      spinVel += 0.24;
+    });
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; }).observe($('#accueil'));
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!heroVisible) return;
+      const elapsed = clock.getElapsedTime();
+      curX += (targetX - curX) * 0.06;
+      curY += (targetY - curY) * 0.06;
+      introScale += (1 - introScale) * 0.055;
+      spinAngle += spinVel;
+      spinVel *= 0.945;
+
+      // Couleur adaptée si le visiteur active le mode clair
+      const isLight = html.getAttribute('data-theme') === 'light';
+      obsidianMat.color.setHex(isLight ? 0xd4d4dc : 0x16161b);
+      wireMat.color.setHex(isLight ? 0xa1a1aa : 0xd4d4dc);
+      pMat.color.setHex(isLight ? 0x27272a : 0xffffff);
+      pMat.opacity = isLight ? 0.32 : 0.55;
+
+      group.scale.setScalar(baseScale * introScale);
+      group.rotation.y = curX * 0.45 + Math.sin(elapsed * 0.35) * 0.14 + hero3dScrollProgress * 0.9 + spinAngle;
+      group.rotation.x = -curY * 0.32 + Math.cos(elapsed * 0.25) * 0.08;
+      group.position.y = Math.sin(elapsed * 0.7) * 0.12 - hero3dScrollProgress * 1.1;
+
+      ring1.rotation.z = elapsed * 0.12 + spinAngle * 0.35;
+      ring2.rotation.z = -elapsed * 0.09 - spinAngle * 0.25;
+      particles.rotation.y = elapsed * 0.05;
+      particles.rotation.x = elapsed * 0.02;
+
+      cursorLight.position.x = curX * 5.5 + (window.innerWidth >= 920 ? 2.45 : 0);
+      cursorLight.position.y = curY * 3.8;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  }
+
+  // -------------------------------------------------------
+  // 3b. Globe 3D Three.js dans Contact (même comportement que YH 3D)
+  // -------------------------------------------------------
+  function initContactGlobe() {
+    const canvas = $('#contact-globe');
+    const wrap = $('#contact-globe-wrap');
+    const fallback = $('#contact-globe-fallback');
+    if (!canvas || !wrap) return;
+
+    const showFallback = () => {
+      canvas.style.display = 'none';
+      if (fallback) fallback.hidden = false;
+    };
+
+    if (reduceMotion || typeof window.THREE === 'undefined') {
+      showFallback();
+      return;
+    }
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    } catch {
+      showFallback();
+      return;
+    }
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    camera.position.set(0, 0, 8.6);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    // Grande sphère en obsidienne métallique sombre (en arrière-plan derrière le texte de gauche)
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0x111115,
+      metalness: 0.9,
+      roughness: 0.24
+    });
+    const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(2.25, 42, 32), coreMat);
+    group.add(coreSphere);
+
+    // Maillage géodésique / méridiens & parallèles fins
+    const gridMat = new THREE.MeshBasicMaterial({
+      color: 0xd4d4dc,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.18
+    });
+    const gridSphere = new THREE.Mesh(new THREE.SphereGeometry(2.29, 28, 18), gridMat);
+    group.add(gridSphere);
+
+    // Anneaux orbitaux métalliques comme autour de YH
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0xd4d4dc,
+      metalness: 0.95,
+      roughness: 0.22,
+      transparent: true,
+      opacity: 0.42
+    });
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.95, 0.018, 16, 120), ringMat);
+    ring1.rotation.set(Math.PI * 0.36, Math.PI * 0.16, 0);
+    group.add(ring1);
+
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.38, 0.012, 16, 120), ringMat);
+    ring2.rotation.set(-Math.PI * 0.28, -Math.PI * 0.2, Math.PI * 0.1);
+    group.add(ring2);
+
+    // Repère lumineux pour Grand-Bassam (5.21° N, 3.74° W) sur la surface du globe
+    const lat = 5.21 * (Math.PI / 180);
+    const lon = -3.74 * (Math.PI / 180);
+    const rPin = 2.33;
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pinMesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), pinMat);
+    pinMesh.position.set(
+      rPin * Math.cos(lat) * Math.sin(lon),
+      rPin * Math.sin(lat),
+      rPin * Math.cos(lat) * Math.cos(lon)
+    );
+    group.add(pinMesh);
+
+    const pinHalo = new THREE.Mesh(
+      new THREE.RingGeometry(0.11, 0.18, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
+    );
+    pinHalo.position.copy(pinMesh.position).multiplyScalar(1.01);
+    pinHalo.lookAt(pinMesh.position.clone().multiplyScalar(2));
+    group.add(pinHalo);
+
+    // Particules 3D en profondeur autour du globe
+    const pCount = 90;
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      const r = 3.2 + Math.random() * 2.8;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      pPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      pPos[i * 3 + 2] = r * Math.cos(phi);
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.036,
+      transparent: true,
+      opacity: 0.48
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    group.add(particles);
+
+    // Éclairage dynamique identique au YH 3D
+    scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+    const rimLight = new THREE.DirectionalLight(0xe4e4ec, 1.35);
+    rimLight.position.set(-5, 4, 3);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0x9ca3af, 0.65);
+    fillLight.position.set(5, -4, 2);
+    scene.add(fillLight);
+
+    const cursorLight = new THREE.PointLight(0xffffff, 3.2, 18);
+    cursorLight.position.set(-2.2, 0, 5.2);
+    scene.add(cursorLight);
+
+    function resize() {
+      const w = wrap.clientWidth || window.innerWidth;
+      const h = wrap.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      group.position.x = w >= 920 ? -2.25 : 0;
+      const s = w >= 920 ? 1.05 : w >= 640 ? 0.82 : 0.68;
+      group.scale.setScalar(s);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(resize).observe(wrap);
+    }
+
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let spinAngle = 0;
+    let spinVel = 0;
+    let globeVisible = false;
+
+    if (canHover) {
+      window.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse') return;
+        targetX = (e.clientX / window.innerWidth) * 2 - 1;
+        targetY = -((e.clientY / window.innerHeight) * 2 - 1);
+      }, { passive: true });
+    }
+
+    // Impulsion de rotation au clic dans l'espace libre de Contact ou à l'ouverture du formulaire
+    $('#contact')?.addEventListener('click', e => {
+      if (e.target.closest('a, button, input, select, textarea')) return;
+      spinVel += 0.26;
+    });
+    $('#toggle-contact-form')?.addEventListener('click', () => {
+      spinVel += 0.18;
+    });
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => { globeVisible = entry.isIntersecting; }).observe($('#contact'));
     } else {
-      panel.classList.remove('is-open');
-      trigger.focus({ preventScroll: true });
-      contactFormCloseTimer = window.setTimeout(() => { panel.hidden = true; }, reduceMotion ? 0 : 420);
+      globeVisible = true;
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!globeVisible) return;
+      const elapsed = clock.getElapsedTime();
+      curX += (targetX - curX) * 0.06;
+      curY += (targetY - curY) * 0.06;
+      spinAngle += spinVel;
+      spinVel *= 0.945;
+
+      const isLight = html.getAttribute('data-theme') === 'light';
+      coreMat.color.setHex(isLight ? 0xd4d4dc : 0x111115);
+      gridMat.color.setHex(isLight ? 0x52525b : 0xd4d4dc);
+      gridMat.opacity = isLight ? 0.2 : 0.18;
+      ringMat.color.setHex(isLight ? 0x71717a : 0xd4d4dc);
+      pinMat.color.setHex(isLight ? 0x09090b : 0xffffff);
+      pinHalo.material.color.setHex(isLight ? 0x09090b : 0xffffff);
+      pMat.color.setHex(isLight ? 0x52525b : 0xffffff);
+      pMat.opacity = isLight ? 0.28 : 0.48;
+
+      group.rotation.y = elapsed * 0.18 + curX * 0.45 + spinAngle;
+      group.rotation.x = 0.2 - curY * 0.32 + Math.cos(elapsed * 0.28) * 0.06;
+      group.position.y = Math.sin(elapsed * 0.7) * 0.1;
+
+      ring1.rotation.z = elapsed * 0.12 + spinAngle * 0.35;
+      ring2.rotation.z = -elapsed * 0.09 - spinAngle * 0.25;
+      particles.rotation.y = -elapsed * 0.05;
+
+      const pulse = 1 + Math.sin(elapsed * 2.4) * 0.18;
+      pinHalo.scale.setScalar(pulse);
+
+      cursorLight.position.x = curX * 5.2 + (window.innerWidth >= 920 ? -2.25 : 0);
+      cursorLight.position.y = curY * 3.8;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  }
+
+  // -------------------------------------------------------
+  // 4. Démos interactives des 3 projets (toutes actives)
+  // -------------------------------------------------------
+  const demoState = { item: 'riz', scenario: 'emprunt', format: 'json' };
+  let biblioTimers = [];
+  const clearBiblioTimers = () => { biblioTimers.forEach(clearTimeout); biblioTimers = []; };
+
+  const stores = [
+    { id: 'lagune', name: 'Marché Lagune' },
+    { id: 'baobab', name: 'Baobab Shop' },
+    { id: 'comptoir', name: 'Comptoir Ivoire' }
+  ];
+  const items = [
+    { id: 'riz', fr: 'Riz 5 kg', en: 'Rice 5 kg', prices: { lagune: 4200, baobab: 4650, comptoir: 4400 } },
+    { id: 'huile', fr: 'Huile 1 L', en: 'Oil 1 L', prices: { lagune: 1650, baobab: 1500, comptoir: 1700 } },
+    { id: 'sucre', fr: 'Sucre 1 kg', en: 'Sugar 1 kg', prices: { lagune: 900, baobab: 910, comptoir: 880 } },
+    { id: 'lait', fr: 'Lait 400 g', en: 'Milk 400 g', prices: { lagune: 2450, baobab: 2900, comptoir: 2600 } }
+  ];
+
+  function renderComparateur() {
+    const root = $('#demo-comparateur');
+    if (!root) return;
+    const locale = currentLang === 'fr' ? 'fr-FR' : 'en-US';
+    const nf = new Intl.NumberFormat(locale);
+    const pf = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+    const item = items.find(i => i.id === demoState.item) || items[0];
+    const rows = stores.map(s => ({ ...s, price: item.prices[s.id] }));
+    const min = Math.min(...rows.map(r => r.price));
+    const max = Math.max(...rows.map(r => r.price));
+    const gap = ((max - min) / min) * 100;
+    const best = rows.find(r => r.price === min);
+
+    root.innerHTML = `
+      <p class="demo-label">${t('demo.pick')}</p>
+      <div class="demo-chips" role="group">
+        ${items.map(i => `<button type="button" class="demo-chip${i.id === item.id ? ' is-on' : ''}" data-item="${i.id}">${i[currentLang]}</button>`).join('')}
+      </div>
+      <div class="bars">
+        ${rows.map(r => `
+          <div class="bar-row${r.price === min ? ' is-best' : ''}">
+            <span class="bar-name">${r.name}</span>
+            <span class="bar-track"><span class="bar-fill" style="--w:${((r.price / max) * 100).toFixed(1)}%"></span></span>
+            <span class="bar-price">${nf.format(r.price)} FCFA</span>
+          </div>`).join('')}
+      </div>
+      <p class="demo-result"><strong>${t('demo.cheapest')} ${best.name}.</strong> ${t('demo.gap')} ${pf.format(gap)} %. ${gap >= 10 ? t('demo.flagged') : t('demo.notFlagged')}</p>`;
+
+    $$('[data-item]', root).forEach(btn => btn.addEventListener('click', () => {
+      demoState.item = btn.dataset.item;
+      renderComparateur();
+    }));
+  }
+
+  const bibScenarios = {
+    emprunt: {
+      steps: [
+        { file: 'console.py', fr: 'emprunter(livre=12, membre=3)', en: 'borrow(book=12, member=3)' },
+        { file: 'service.py', fr: 'Vérifie la disponibilité du livre et du membre', en: 'Checks book and member availability' },
+        { file: 'regles.py', fr: 'Applique les règles de prêt de la bibliothèque', en: 'Applies library lending rules' },
+        { file: 'depot_sqlite.py', fr: "Enregistre l'emprunt dans SQLite", en: 'Writes the loan into SQLite' }
+      ],
+      result: { fr: 'Emprunt enregistré.', en: 'Loan saved.' }
+    },
+    retour: {
+      steps: [
+        { file: 'console.py', fr: 'rendre(livre=12)', en: 'return_book(book=12)' },
+        { file: 'service.py', fr: "Charge l'emprunt actif depuis le dépôt", en: 'Loads active loan from repository' },
+        { file: 'regles.py', fr: 'Compare la date de retour et calcule le retard', en: 'Compares return date and computes delay' },
+        { file: 'depot_sqlite.py', fr: "Met à jour l'état du prêt dans SQLite", en: 'Updates loan status in SQLite' }
+      ],
+      result: { fr: 'Retour enregistré, retard signalé.', en: 'Return saved, delay flagged.' }
+    }
+  };
+
+  function renderBiblio() {
+    const root = $('#demo-biblio');
+    if (!root) return;
+    clearBiblioTimers();
+    const sc = bibScenarios[demoState.scenario];
+    root.innerHTML = `
+      <p class="demo-label">${t('demo.scenario')}</p>
+      <div class="demo-chips" role="group">
+        <button type="button" class="demo-chip${demoState.scenario === 'emprunt' ? ' is-on' : ''}" data-scenario="emprunt">${t('demo.sc1')}</button>
+        <button type="button" class="demo-chip${demoState.scenario === 'retour' ? ' is-on' : ''}" data-scenario="retour">${t('demo.sc2')}</button>
+      </div>
+      <ol class="trace">
+        ${sc.steps.map(s => `<li class="trace-step"><span class="trace-file">${s.file}</span><span class="trace-msg">${escapeHtml(s[currentLang])}</span></li>`).join('')}
+      </ol>
+      <p class="demo-result trace-result" hidden><strong>${sc.result[currentLang]}</strong> ${t('demo.tests')}</p>`;
+
+    $$('[data-scenario]', root).forEach(btn => btn.addEventListener('click', () => {
+      demoState.scenario = btn.dataset.scenario;
+      renderBiblio();
+    }));
+
+    const lines = $$('.trace-step', root);
+    const result = $('.trace-result', root);
+    if (reduceMotion) {
+      lines.forEach(li => li.classList.add('is-on'));
+      result.hidden = false;
+      result.classList.add('is-on');
+      return;
+    }
+    lines.forEach((li, i) => biblioTimers.push(setTimeout(() => li.classList.add('is-on'), 220 + i * 380)));
+    biblioTimers.push(setTimeout(() => {
+      result.hidden = false;
+      requestAnimationFrame(() => result.classList.add('is-on'));
+    }, 220 + lines.length * 380));
+  }
+
+  const amazonRecord = {
+    title: { fr: 'Écouteurs sans fil', en: 'Wireless earbuds' },
+    price: 24.99,
+    rating: 4.4,
+    reviews: 1280
+  };
+
+  function renderAmazon() {
+    const root = $('#demo-amazon');
+    if (!root) return;
+    const title = amazonRecord.title[currentLang];
+    const formats = [
+      { id: 'json', label: 'JSON' },
+      { id: 'csv', label: 'CSV' },
+      { id: 'table', label: t('demo.table') }
+    ];
+    let body = '';
+    if (demoState.format === 'json') {
+      const json = JSON.stringify({ title, price: amazonRecord.price, rating: amazonRecord.rating, reviews: amazonRecord.reviews }, null, 2);
+      body = `<pre class="code-block"><code>${escapeHtml(json)}</code></pre>`;
+    } else if (demoState.format === 'csv') {
+      const csv = `title,price,rating,reviews\n"${title}",${amazonRecord.price},${amazonRecord.rating},${amazonRecord.reviews}`;
+      body = `<pre class="code-block"><code>${escapeHtml(csv)}</code></pre>`;
+    } else {
+      body = `<table class="data-table"><thead><tr><th>title</th><th>price</th><th>rating</th><th>reviews</th></tr></thead><tbody><tr><td>${escapeHtml(title)}</td><td>${amazonRecord.price}</td><td>${amazonRecord.rating}</td><td>${amazonRecord.reviews}</td></tr></tbody></table>`;
+    }
+    root.innerHTML = `
+      <p class="demo-label">${t('demo.format')}</p>
+      <div class="demo-chips" role="group">
+        ${formats.map(f => `<button type="button" class="demo-chip${demoState.format === f.id ? ' is-on' : ''}" data-format="${f.id}">${f.label}</button>`).join('')}
+      </div>
+      ${body}`;
+
+    $$('[data-format]', root).forEach(btn => btn.addEventListener('click', () => {
+      demoState.format = btn.dataset.format;
+      renderAmazon();
+    }));
+  }
+
+  function renderAllDemos() {
+    renderComparateur();
+    renderBiblio();
+    renderAmazon();
+  }
+
+  // -------------------------------------------------------
+  // 5. Lenis (scroll inertiel) + GSAP ScrollTrigger + Apparitions
+  // -------------------------------------------------------
+  let lenis = null;
+  let horizontalTrigger = null;
+  let manifestoTween = null;
+
+  function smoothScrollTo(y) {
+    const targetY = Math.max(0, y);
+    if (lenis && !reduceMotion) {
+      lenis.scrollTo(targetY, { duration: 1.1 });
+    } else {
+      window.scrollTo({ top: targetY, behavior: reduceMotion ? 'auto' : 'smooth' });
     }
   }
-  $('#show-contact-form').on('click', function () {
-    const open = $(this).attr('aria-expanded') !== 'true';
-    setContactFormOpen(open, open);
-  });
-  $('#hide-contact-form').on('click', () => setContactFormOpen(false));
 
-  // Copie de l’adresse de contact.
-  $('#copy-email-btn').on('click', async function () {
-    const email = $('#my-email').text().trim();
-    const $button = $(this);
+  function jumpToProjectSlide(idx) {
+    if (horizontalTrigger) {
+      const y = horizontalTrigger.start + (horizontalTrigger.end - horizontalTrigger.start) * (idx / 2);
+      smoothScrollTo(y);
+    } else {
+      const section = $('#projets');
+      const track = $('#projects-track');
+      if (section) {
+        const rect = section.getBoundingClientRect();
+        if (rect.top > window.innerHeight * 0.6 || rect.bottom < window.innerHeight * 0.2) {
+          smoothScrollTo(rect.top + window.scrollY - 64);
+        }
+      }
+      if (track) {
+        track.scrollTo({
+          left: idx * track.clientWidth,
+          behavior: reduceMotion ? 'auto' : 'smooth'
+        });
+      }
+    }
+  }
+
+  // Effet décodage / compteur sur les repères techniques (.decode-kpi)
+  const decodePool = '01ABCDEF#%+-';
+  function runDecodeOnSlide(slideIndex) {
+    const slide = $(`.project-slide[data-slide="${slideIndex}"]`);
+    if (!slide || reduceMotion) return;
+    $$('.decode-kpi', slide).forEach(el => {
+      const finalText = el.dataset.final || el.textContent;
+      if (el._decodeTimer) clearInterval(el._decodeTimer);
+      let step = 0;
+      const total = 16;
+      el._decodeTimer = setInterval(() => {
+        step++;
+        const shown = Math.floor((step / total) * finalText.length);
+        el.textContent = finalText.split('').map((ch, i) => {
+          if (ch === ' ' || i < shown) return ch;
+          return decodePool[Math.floor(Math.random() * decodePool.length)];
+        }).join('');
+        if (step >= total) {
+          el.textContent = finalText;
+          clearInterval(el._decodeTimer);
+          el._decodeTimer = 0;
+        }
+      }, 30);
+    });
+  }
+
+  function splitManifestoWords() {
+    const el = $('#manifesto-text');
+    if (!el) return [];
+    const text = el.textContent.trim();
+    el.innerHTML = text.split(/\s+/).map(word => `<span class="m-word">${escapeHtml(word)}</span>`).join(' ');
+    return $$('.m-word', el);
+  }
+
+  function setupManifestoScrub() {
+    const words = splitManifestoWords();
+    if (!words.length) return;
+    if (manifestoTween) {
+      manifestoTween.scrollTrigger?.kill();
+      manifestoTween.kill();
+      manifestoTween = null;
+    }
+    if (reduceMotion || typeof window.gsap === 'undefined' || typeof window.ScrollTrigger === 'undefined') {
+      words.forEach(w => { w.style.opacity = '1'; });
+      return;
+    }
+    manifestoTween = gsap.to(words, {
+      opacity: 1,
+      stagger: 0.08,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '#manifesto-wrap',
+        start: 'top 82%',
+        end: 'bottom 42%',
+        scrub: 0.7
+      }
+    });
+  }
+
+  function setupLineDraw() {
+    if (reduceMotion || typeof window.gsap === 'undefined' || typeof window.ScrollTrigger === 'undefined') return;
+    $$('.rule-row, .gh-row').forEach(row => {
+      if (row.dataset.lineBound === '1') return;
+      row.dataset.lineBound = '1';
+      gsap.fromTo(row,
+        { '--line-scale': 0, y: 16, opacity: 0.18 },
+        {
+          '--line-scale': 1,
+          y: 0,
+          opacity: 1,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: row,
+            start: 'top 93%',
+            end: 'top 68%',
+            scrub: 0.65
+          }
+        }
+      );
+    });
+  }
+
+  function initScrollMotion() {
+    if (typeof window.gsap === 'undefined' || typeof window.ScrollTrigger === 'undefined') {
+      setupManifestoScrub();
+      return;
+    }
+    gsap.registerPlugin(ScrollTrigger);
+
+    // 5.0 Scroll inertiel Lenis synchronisé avec GSAP ScrollTrigger
+    if (!reduceMotion && typeof window.Lenis !== 'undefined') {
+      lenis = new Lenis({
+        duration: 1.18,
+        easing: x => Math.min(1, 1.001 - Math.pow(2, -10 * x)),
+        smoothWheel: true,
+        touchMultiplier: 1.2
+      });
+      lenis.on('scroll', ScrollTrigger.update);
+      gsap.ticker.add(time => { lenis.raf(time * 1000); });
+      gsap.ticker.lagSmoothing(0);
+    }
+
+    setupManifestoScrub();
+    if (reduceMotion) return;
+
+    // 5a. Ouverture cinématique du Hero (Split-Line Mask + Volet Spotify)
+    const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    heroTl
+      .from('#hero-title .title-line', { yPercent: 115, duration: 1.05, stagger: 0.13 }, 0.08)
+      .from('.hero-top-row', { y: 14, opacity: 0, duration: 0.8 }, 0.12)
+      .from('.hero-left-foot', { y: 22, opacity: 0, duration: 0.85 }, 0.38)
+      .fromTo('.hero-spotify-card',
+        { clipPath: 'inset(100% 0% 0% 0% round 20px)', y: 18 },
+        { clipPath: 'inset(0% 0% 0% 0% round 20px)', y: 0, duration: 1.0, ease: 'power3.out' },
+        0.46
+      );
+
+    // 5b. Scrub Hero au défilement (profondeur 3D + titre)
+    gsap.to('#hero-title', {
+      y: -70,
+      opacity: 0.18,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '#accueil',
+        start: 'top top',
+        end: 'bottom top',
+        scrub: 0.9,
+        onUpdate: self => { hero3dScrollProgress = self.progress; }
+      }
+    });
+
+    // 5c. Tracé des filets (Line Draw) sur À propos, CV et GitHub
+    setupLineDraw();
+
+    // 5d. Volet photographique (clip-path) sur la carte CV
+    $$('.cv-download.curtain-surface').forEach(el => {
+      gsap.fromTo(el,
+        { clipPath: 'inset(100% 0% 0% 0% round 20px)', y: 24 },
+        {
+          clipPath: 'inset(0% 0% 0% 0% round 20px)',
+          y: 0,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 90%',
+            end: 'top 48%',
+            scrub: 0.85
+          }
+        }
+      );
+    });
+
+    // 5e. Blocs éditoriaux pilotés par la molette
+    $$('.scrub-rise').forEach(el => {
+      gsap.fromTo(el,
+        { y: 42, opacity: 0.18 },
+        {
+          y: 0,
+          opacity: 1,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 92%',
+            end: 'top 54%',
+            scrub: 0.85
+          }
+        }
+      );
+    });
+
+    // 5f. Galerie Horizontale Épinglée + Parallaxe + Décodage KPI (>= 920px)
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 920px)', () => {
+      const track = $('#projects-track');
+      const viewport = $('#projects-viewport');
+      const progressFill = $('#projects-progress');
+      const hudBtns = $$('.hud-btn');
+      if (!track || !viewport) return;
+
+      const getDistance = () => Math.max(0, track.scrollWidth - window.innerWidth);
+      let lastSlideIdx = -1;
+
+      const tween = gsap.to(track, {
+        x: () => -getDistance(),
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '#projets',
+          pin: viewport,
+          scrub: 1.05,
+          invalidateOnRefresh: true,
+          end: () => `+=${Math.round(getDistance() * 1.15)}`,
+          onEnter: () => {
+            if (lastSlideIdx === -1) {
+              lastSlideIdx = 0;
+              runDecodeOnSlide(0);
+            }
+          },
+          onUpdate: self => {
+            if (progressFill) progressFill.style.transform = `scaleX(${self.progress.toFixed(4)})`;
+            const idx = Math.min(2, Math.round(self.progress * 2));
+            hudBtns.forEach((b, i) => b.classList.toggle('is-active', i === idx));
+            if (idx !== lastSlideIdx) {
+              runDecodeOnSlide(idx);
+              if (idx === 1) renderBiblio();
+              lastSlideIdx = idx;
+            }
+          }
+        }
+      });
+
+      // Parallaxe interne sur chaque slide (chiffres romains lents + profondeur sur la scène démo)
+      $$('.project-slide').forEach(slide => {
+        const ghost = $('.slide-ghost-num', slide);
+        const stage = $('.slide-stage', slide);
+        if (ghost) {
+          gsap.fromTo(ghost, { x: -160 }, {
+            x: 160,
+            ease: 'none',
+            scrollTrigger: { trigger: slide, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true }
+          });
+        }
+        if (stage) {
+          gsap.fromTo(stage, { y: 26, scale: 0.96 }, {
+            y: 0,
+            scale: 1,
+            ease: 'power2.out',
+            scrollTrigger: { trigger: slide, containerAnimation: tween, start: 'left 85%', end: 'left 35%', scrub: true }
+          });
+        }
+      });
+
+      horizontalTrigger = tween.scrollTrigger;
+      return () => {
+        horizontalTrigger = null;
+        if (progressFill) progressFill.style.transform = 'scaleX(0)';
+      };
+    });
+
+    // Sur mobile (< 920px) : M1 Piste Horizontale Tactile corrélée au Desktop
+    mm.add('(max-width: 919px)', () => {
+      const track = $('#projects-track');
+      const progressFill = $('#projects-progress');
+      const hudBtns = $$('.hud-btn');
+      const slides = $$('.project-slide', track || document);
+      if (!track || !slides.length) return;
+
+      let lastMobileIdx = 0;
+      let hasEnteredProjects = false;
+
+      const syncMobileProjects = (triggerDecode = true) => {
+        const maxScroll = Math.max(1, track.scrollWidth - track.clientWidth);
+        const ratio = Math.max(0, Math.min(1, track.scrollLeft / maxScroll));
+        if (progressFill) {
+          progressFill.style.transform = `scaleX(${(0.333 + ratio * 0.667).toFixed(4)})`;
+        }
+        const idx = Math.min(slides.length - 1, Math.max(0, Math.round(ratio * (slides.length - 1))));
+        hudBtns.forEach((b, i) => b.classList.toggle('is-active', i === idx));
+        slides.forEach((s, i) => {
+          s.classList.toggle('is-current', i === idx);
+          if (!reduceMotion) {
+            const ghost = $('.slide-ghost-num', s);
+            if (ghost) {
+              const delta = (track.scrollLeft - i * track.clientWidth) * 0.16;
+              ghost.style.transform = `translate3d(${delta.toFixed(1)}px, 0, 0)`;
+            }
+          }
+        });
+        if (triggerDecode && idx !== lastMobileIdx) {
+          lastMobileIdx = idx;
+          runDecodeOnSlide(idx);
+          if (idx === 1) renderBiblio();
+        }
+      };
+
+      const onTrackScroll = () => syncMobileProjects(true);
+      track.addEventListener('scroll', onTrackScroll, { passive: true });
+      syncMobileProjects(false);
+
+      const enterTrigger = ScrollTrigger.create({
+        trigger: '#projets',
+        start: 'top 78%',
+        once: true,
+        onEnter: () => {
+          if (!hasEnteredProjects) {
+            hasEnteredProjects = true;
+            runDecodeOnSlide(lastMobileIdx);
+          }
+        }
+      });
+
+      return () => {
+        track.removeEventListener('scroll', onTrackScroll);
+        enterTrigger.kill();
+        track.scrollLeft = 0;
+        slides.forEach(s => {
+          s.classList.remove('is-current');
+          const ghost = $('.slide-ghost-num', s);
+          if (ghost) ghost.style.transform = '';
+        });
+      };
+    });
+
+    // Boutons d'accès rapide aux 3 slides dans le HUD Projets
+    $$('.hud-btn').forEach(btn => {
+      btn.addEventListener('click', () => jumpToProjectSlide(Number(btn.dataset.jumpSlide || 0)));
+    });
+  }
+
+  // -------------------------------------------------------
+  // 5b. Frise chronologique liée au scroll (seuil 55 % viewport)
+  // -------------------------------------------------------
+  let timelineRaf = 0;
+  function updateTimelineOnScroll() {
+    timelineRaf = 0;
+    const container = $('#tl-container');
+    const beam = $('#tl-beam');
+    const aura = $('#tl-aura');
+    const counter = $('#timeline-counter');
+    const steps = $$('.tl-step', container || document);
+    if (!container || !beam || !steps.length) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const beamStartOffset = 16;
+    const maxHeight = Math.max(0, containerRect.height - 32);
+
+    if (reduceMotion) {
+      beam.style.height = `${maxHeight}px`;
+      if (aura) aura.style.top = `${maxHeight + beamStartOffset}px`;
+      steps.forEach((step, idx) => {
+        step.classList.toggle('is-active', idx === steps.length - 1);
+        step.classList.toggle('is-passed', idx < steps.length - 1);
+        const year = $('.tl-year', step);
+        if (year) year.style.setProperty('--fill', '100%');
+      });
+      if (counter) counter.textContent = `${String(steps.length).padStart(2, '0')} / ${String(steps.length).padStart(2, '0')}`;
+      return;
+    }
+
+    const triggerY = window.innerHeight * 0.55;
+    const rawBeam = triggerY - (containerRect.top + beamStartOffset);
+    const beamPx = Math.max(0, Math.min(maxHeight, rawBeam));
+
+    beam.style.height = `${beamPx.toFixed(1)}px`;
+    if (aura) aura.style.top = `${(beamPx + beamStartOffset).toFixed(1)}px`;
+
+    let activeIdx = -1;
+    steps.forEach((step, idx) => {
+      const node = $('.tl-node', step);
+      const year = $('.tl-year', step);
+      const nodeRect = node ? node.getBoundingClientRect() : step.getBoundingClientRect();
+      const nodeY = (nodeRect.top + nodeRect.height / 2) - (containerRect.top + beamStartOffset);
+
+      if (beamPx >= nodeY - 6) activeIdx = idx;
+
+      if (year) {
+        const fillPct = Math.max(0, Math.min(100, ((beamPx - (nodeY - 75)) / 145) * 100));
+        year.style.setProperty('--fill', `${fillPct.toFixed(1)}%`);
+      }
+    });
+
+    steps.forEach((step, idx) => {
+      step.classList.toggle('is-active', idx === activeIdx);
+      step.classList.toggle('is-passed', idx < activeIdx);
+    });
+
+    if (counter) {
+      const shown = Math.max(0, activeIdx + 1);
+      counter.textContent = `${String(shown).padStart(2, '0')} / ${String(steps.length).padStart(2, '0')}`;
+    }
+  }
+
+  function scheduleTimelineUpdate() {
+    if (!timelineRaf) timelineRaf = requestAnimationFrame(updateTimelineOnScroll);
+  }
+
+  function initTimeline() {
+    window.addEventListener('scroll', scheduleTimelineUpdate, { passive: true });
+    window.addEventListener('resize', scheduleTimelineUpdate, { passive: true });
+    if (lenis) lenis.on('scroll', scheduleTimelineUpdate);
+    scheduleTimelineUpdate();
+  }
+
+  // -------------------------------------------------------
+  // 6. Modales (Architecture + Aperçu PDF + Palette Ctrl+K)
+  // -------------------------------------------------------
+  const modal = $('#project-modal');
+  const modalPanel = $('.modal-panel', modal);
+  const pdfModal = $('#pdf-modal');
+  const pdfPanel = $('.pdf-modal-panel', pdfModal);
+  const pdfIframe = $('#pdf-iframe');
+  const cmdPalette = $('#cmd-palette');
+  const cmdInput = $('#cmd-input');
+  const cmdList = $('#cmd-list');
+  let modalTrigger = null;
+
+  function lockScroll() {
+    document.body.classList.add('modal-open');
+    lenis?.stop();
+  }
+  function unlockScrollIfNoneOpen() {
+    const anyOpen = [modal, pdfModal, cmdPalette].some(m => m && !m.hidden) || $('#mobile-menu')?.classList.contains('is-open');
+    if (!anyOpen) {
+      document.body.classList.remove('modal-open');
+      lenis?.start();
+    }
+  }
+
+  function openModal(id, trigger) {
+    const data = projectsMeta[id];
+    if (!data || !modal) return;
+    closePdfModal();
+    closeCmdPalette();
+    const loc = data[currentLang];
+    modalTrigger = trigger || document.activeElement;
+    $('#modal-title').textContent = loc.title;
+    $('#modal-subtitle').textContent = loc.subtitle;
+    $('#modal-desc').textContent = loc.desc;
+    $('#modal-tree').textContent = data.tree.join('\n');
+    const points = $('#modal-points');
+    points.innerHTML = '';
+    loc.points.forEach(point => {
+      const li = document.createElement('li');
+      li.textContent = point;
+      points.appendChild(li);
+    });
+    $('#modal-repo-link').setAttribute('href', data.repoUrl);
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+    lockScroll();
+    modalPanel?.focus();
+  }
+
+  function closeModal() {
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    unlockScrollIfNoneOpen();
+    modalTrigger?.focus?.({ preventScroll: true });
+  }
+
+  function openPdfModal(trigger) {
+    if (!pdfModal) return;
+    closeModal();
+    closeCmdPalette();
+    modalTrigger = trigger || document.activeElement;
+    if (pdfIframe) {
+      pdfIframe.setAttribute('src', 'assets/docs/cv.pdf');
+    }
+    pdfModal.hidden = false;
+    pdfModal.setAttribute('aria-hidden', 'false');
+    lockScroll();
+    pdfPanel?.focus();
+  }
+
+  function closePdfModal() {
+    if (!pdfModal || pdfModal.hidden) return;
+    pdfModal.hidden = true;
+    pdfModal.setAttribute('aria-hidden', 'true');
+    if (pdfIframe) {
+      pdfIframe.setAttribute('src', 'about:blank');
+      pdfIframe.removeAttribute('src');
+    }
+    unlockScrollIfNoneOpen();
+    modalTrigger?.focus?.({ preventScroll: true });
+  }
+
+  $$('.open-arch-btn').forEach(btn => btn.addEventListener('click', () => openModal(btn.dataset.project, btn)));
+  $('#close-modal-btn')?.addEventListener('click', closeModal);
+  $('#close-modal-footer')?.addEventListener('click', closeModal);
+  $('#modal-backdrop-close')?.addEventListener('click', closeModal);
+
+  $('#open-pdf-modal-btn')?.addEventListener('click', function () { openPdfModal(this); });
+  $('#close-pdf-modal-btn')?.addEventListener('click', closePdfModal);
+  $('#pdf-backdrop-close')?.addEventListener('click', closePdfModal);
+
+  // Palette clavier Ctrl + K
+  let cmdSelected = 0;
+  let cmdFiltered = [];
+
+  function getCommands() {
+    const isFr = currentLang === 'fr';
+    return [
+      { label: isFr ? 'Aller à Accueil' : 'Go to Home', hint: '#accueil', run: () => smoothScrollTo(0) },
+      { label: isFr ? 'Aller à À propos' : 'Go to About', hint: '#apropos', run: () => goToSection('apropos') },
+      { label: isFr ? 'Projet : Comparateur de prix' : 'Project: Price comparator', hint: 'Slide I', run: () => jumpToProjectSlide(0) },
+      { label: isFr ? 'Projet : BiblioIIT' : 'Project: BiblioIIT', hint: 'Slide II', run: () => jumpToProjectSlide(1) },
+      { label: isFr ? 'Projet : Amazon Web Scraper' : 'Project: Amazon Web Scraper', hint: 'Slide III', run: () => jumpToProjectSlide(2) },
+      { label: isFr ? 'Aller au CV' : 'Go to Resume', hint: '#cv', run: () => goToSection('cv') },
+      { label: isFr ? 'Aperçu rapide du CV (PDF)' : 'Quick PDF Resume preview', hint: 'PDF', run: () => openPdfModal() },
+      { label: isFr ? 'Aller à Contact' : 'Go to Contact', hint: '#contact', run: () => goToSection('contact') },
+      { label: isFr ? 'Copier yogne.sihouli@iit.ci' : 'Copy yogne.sihouli@iit.ci', hint: 'Mail', run: () => $('#copy-email-btn')?.click() },
+      { label: isFr ? 'Changer de langue (FR / EN)' : 'Switch language (FR / EN)', hint: isFr ? 'EN' : 'FR', run: () => applyLanguage(isFr ? 'en' : 'fr') },
+      { label: isFr ? 'Ouvrir « Fais-en le tien »' : 'Open "Make it yours"', hint: 'Theme', run: () => setCustomizer(true) }
+    ];
+  }
+
+  function renderCmdList(query = '') {
+    if (!cmdList) return;
+    const q = query.trim().toLowerCase();
+    cmdFiltered = getCommands().filter(c => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+    cmdSelected = 0;
+    cmdList.innerHTML = '';
+    if (!cmdFiltered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'cmd-item';
+      empty.textContent = currentLang === 'fr' ? 'Aucune commande trouvée.' : 'No matching command.';
+      cmdList.appendChild(empty);
+      return;
+    }
+    cmdFiltered.forEach((cmd, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cmd-item' + (idx === 0 ? ' is-selected' : '');
+      btn.setAttribute('role', 'option');
+      btn.innerHTML = `<span>${escapeHtml(cmd.label)}</span><span class="cmd-hint">${escapeHtml(cmd.hint)}</span>`;
+      btn.addEventListener('click', () => {
+        closeCmdPalette();
+        cmd.run();
+      });
+      cmdList.appendChild(btn);
+    });
+  }
+
+  function openCmdPalette() {
+    if (!cmdPalette) return;
+    closeModal();
+    closePdfModal();
+    setCustomizer(false);
+    cmdPalette.hidden = false;
+    cmdPalette.setAttribute('aria-hidden', 'false');
+    lockScroll();
+    if (cmdInput) cmdInput.value = '';
+    renderCmdList('');
+    cmdInput?.focus();
+  }
+
+  function closeCmdPalette() {
+    if (!cmdPalette || cmdPalette.hidden) return;
+    cmdPalette.hidden = true;
+    cmdPalette.setAttribute('aria-hidden', 'true');
+    unlockScrollIfNoneOpen();
+  }
+
+  $('#cmd-backdrop-close')?.addEventListener('click', closeCmdPalette);
+  $('#footer-cmd-hint')?.addEventListener('click', openCmdPalette);
+  cmdInput?.addEventListener('input', () => renderCmdList(cmdInput.value));
+  cmdInput?.addEventListener('keydown', event => {
+    if (!cmdFiltered.length) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      cmdSelected = (cmdSelected + 1) % cmdFiltered.length;
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      cmdSelected = (cmdSelected - 1 + cmdFiltered.length) % cmdFiltered.length;
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const chosen = cmdFiltered[cmdSelected];
+      closeCmdPalette();
+      chosen?.run();
+      return;
+    }
+    $$('.cmd-item', cmdList).forEach((el, i) => el.classList.toggle('is-selected', i === cmdSelected));
+  });
+
+  // -------------------------------------------------------
+  // 7. Navigation, indicateur glissant & scroll fluide
+  // -------------------------------------------------------
+  const header = $('#site-header');
+  const burger = $('#burger-btn');
+  const mobileMenu = $('#mobile-menu');
+  const mobileSecIdx = $('#mobile-sec-idx');
+  const mobileWatermark = $('#mobile-menu-watermark');
+  const indicator = $('.nav-indicator');
+  const sectionNumbers = { accueil: '01', apropos: '02', projets: '03', cv: '04', contact: '05' };
+  let activeSection = 'accueil';
+
+  function setMobileMenu(open) {
+    if (!burger || !mobileMenu) return;
+    if (open) setCustomizer(false);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+    burger.classList.toggle('is-open', open);
+    mobileMenu.classList.toggle('is-open', open);
+    mobileMenu.setAttribute('aria-hidden', String(!open));
+    document.body.classList.toggle('mobile-menu-open', open);
+    if (open) lockScroll();
+    else unlockScrollIfNoneOpen();
+  }
+  burger?.addEventListener('click', () => setMobileMenu(!mobileMenu?.classList.contains('is-open')));
+  document.addEventListener('click', event => {
+    if (mobileMenu?.classList.contains('is-open') && !event.target.closest('#mobile-menu, #site-header')) {
+      setMobileMenu(false);
+    }
+  });
+
+  function placeIndicator() {
+    const active = $('.desktop-nav .nav-link.is-active');
+    if (!active || !indicator) return;
+    const navBox = indicator.parentElement.getBoundingClientRect();
+    const box = active.getBoundingClientRect();
+    if (!box.width) return;
+    indicator.style.setProperty('--ind-x', `${(box.left - navBox.left + 16).toFixed(1)}px`);
+    indicator.style.setProperty('--ind-w', String(Math.max(box.width - 32, 8).toFixed(1)));
+  }
+
+  function setActiveSection(id) {
+    activeSection = id;
+    $$('.nav-link, .mobile-link').forEach(link => link.classList.toggle('is-active', link.dataset.nav === id));
+    const num = sectionNumbers[id] || '01';
+    if (mobileSecIdx) mobileSecIdx.textContent = `${num} / 05`;
+    if (mobileWatermark) mobileWatermark.textContent = num;
+    placeIndicator();
+  }
+
+  function goToSection(targetId) {
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    setMobileMenu(false);
+    let docTop = 0;
+    for (let node = target; node; node = node.offsetParent) docTop += node.offsetTop;
+    let top = docTop - (window.innerWidth >= 920 ? 80 : 64);
+    if (targetId === 'projets' && horizontalTrigger) top = horizontalTrigger.start;
+    smoothScrollTo(top);
+    setActiveSection(targetId);
+  }
+
+  $$('[data-nav]').forEach(link => {
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      goToSection(link.dataset.nav);
+    });
+  });
+
+  function updateActiveOnScroll() {
+    header?.classList.toggle('is-scrolled', window.scrollY > 10);
+    const mid = window.scrollY + window.innerHeight * 0.38;
+    let current = 'accueil';
+    $$('.scene').forEach(sec => {
+      const top = sec.getBoundingClientRect().top + window.scrollY;
+      if (mid >= top) current = sec.dataset.scene;
+    });
+    if (current !== activeSection) setActiveSection(current);
+  }
+  window.addEventListener('scroll', updateActiveOnScroll, { passive: true });
+  window.addEventListener('resize', () => {
+    placeIndicator();
+    if (typeof window.ScrollTrigger !== 'undefined') ScrollTrigger.refresh();
+  });
+  if (document.fonts?.ready) document.fonts.ready.then(placeIndicator);
+
+  // -------------------------------------------------------
+  // 8. Lampe torche du curseur, inclinaison & boutons magnétiques
+  // -------------------------------------------------------
+  if (canHover && !reduceMotion) {
+    const torch = $('#torch-beam');
+    let frame = 0;
+    window.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        html.style.setProperty('--mx', `${e.clientX}px`);
+        html.style.setProperty('--my', `${e.clientY}px`);
+        torch?.classList.add('is-on');
+      });
+    }, { passive: true });
+    document.addEventListener('mouseleave', () => torch?.classList.remove('is-on'));
+
+    $$('.tilt').forEach(card => {
+      card.addEventListener('pointermove', e => {
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        card.style.setProperty('--rx', `${(-y * 3.5).toFixed(2)}deg`);
+        card.style.setProperty('--ry', `${(x * 3.5).toFixed(2)}deg`);
+      });
+      card.addEventListener('pointerleave', () => {
+        card.style.removeProperty('--rx');
+        card.style.removeProperty('--ry');
+      });
+    });
+
+    $$('[data-magnetic]').forEach(el => {
+      el.addEventListener('pointermove', e => {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--tx', `${((e.clientX - (r.left + r.width / 2)) * 0.18).toFixed(1)}px`);
+        el.style.setProperty('--ty', `${((e.clientY - (r.top + r.height / 2)) * 0.24).toFixed(1)}px`);
+      });
+      el.addEventListener('pointerleave', () => {
+        el.style.removeProperty('--tx');
+        el.style.removeProperty('--ty');
+      });
+    });
+  }
+
+  // -------------------------------------------------------
+  // 9. Bande d'icônes monochromes réactive à la vitesse du scroll
+  // -------------------------------------------------------
+  const marqueeRow = $('#marquee-row');
+  if (marqueeRow) {
+    const track = marqueeRow.firstElementChild;
+    if (reduceMotion) {
+      marqueeRow.classList.add('is-static');
+    } else {
+      const clone = track.cloneNode(true);
+      clone.setAttribute('aria-hidden', 'true');
+      marqueeRow.appendChild(clone);
+
+      let x = 0;
+      let velocity = 0;
+      let lastY = window.scrollY;
+      let paused = false;
+      let visible = true;
+      marqueeRow.parentElement.addEventListener('pointerenter', () => { paused = true; });
+      marqueeRow.parentElement.addEventListener('pointerleave', () => { paused = false; });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(marqueeRow.parentElement);
+      }
+
+      const tick = () => {
+        const dy = window.scrollY - lastY;
+        lastY = window.scrollY;
+        const target = Math.max(-14, Math.min(14, dy * 0.3));
+        velocity += (target - velocity) * 0.08;
+        if (visible) {
+          const base = paused ? 0 : 0.55;
+          const width = track.offsetWidth;
+          x -= base + velocity;
+          if (width > 0) {
+            if (x <= -width) x += width;
+            if (x > 0) x -= width;
+          }
+          marqueeRow.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  }
+
+  // -------------------------------------------------------
+  // 10. Contact
+  // -------------------------------------------------------
+  const copyBtn = $('#copy-email-btn');
+  copyBtn?.addEventListener('click', async () => {
+    const email = $('#my-email')?.textContent.trim() || 'yogne.sihouli@iit.ci';
     try {
       await navigator.clipboard.writeText(email);
-      $button.text('Copié');
-      prepareTextLens($button[0]);
+      copyBtn.textContent = t('contact.copied');
     } catch {
       window.location.href = `mailto:${email}`;
     }
-    window.setTimeout(() => {
-      $button.text('Copier');
-      prepareTextLens($button[0]);
-    }, 1800);
+    window.setTimeout(() => { copyBtn.textContent = t('contact.copy'); }, 1800);
   });
 
-  // Prépare un courriel dans l’application de messagerie du visiteur.
-  $('#contact-form').on('submit', function (event) {
-    event.preventDefault();
-    const name = $('#name').val().trim();
-    const replyTo = $('#email').val().trim();
-    const subject = $('#subject').val().trim() || `Message de ${name}`;
-    const message = $('#message').val().trim();
-    const body = `${message}\n\n— ${name}\n${replyTo}`;
-    const mailto = `mailto:yogne.sihouli@iit.ci?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    $('#form-success').stop(true, true).slideDown(180);
-    window.location.href = mailto;
+  const toggleBtn = $('#toggle-contact-form');
+  const toggleLabel = $('#toggle-contact-label');
+  const collapse = $('#contact-form-collapse');
+  function syncToggleLabel() {
+    if (!toggleLabel || !collapse) return;
+    toggleLabel.textContent = t(collapse.classList.contains('is-open') ? 'contact.toggleClose' : 'contact.toggleOpen');
+  }
+  toggleBtn?.addEventListener('click', () => {
+    if (!collapse) return;
+    const open = collapse.classList.toggle('is-open');
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    collapse.setAttribute('aria-hidden', String(!open));
+    syncToggleLabel();
+    if (open) window.setTimeout(() => $('#name')?.focus({ preventScroll: true }), reduceMotion ? 0 : 420);
   });
 
-  // Liens de navigation et bouton de retour en haut.
-  $(window).on('scroll', function () {
-    const scrollTop = $(window).scrollTop();
-    $('#back-to-top').toggleClass('opacity-0 pointer-events-none', scrollTop < 450)
-      .toggleClass('opacity-100 pointer-events-auto', scrollTop >= 450);
+  $('#contact-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#name').value.trim();
+    const replyTo = $('#email').value.trim();
+    const type = $('#project-type')?.value || '';
+    const timeline = $('#timeline')?.value || '';
+    const message = $('#message').value.trim();
+    const subject = type ? `${type} (${name})` : `Message de ${name}`;
+    const meta = [type && `Type : ${type}`, timeline && `Délai : ${timeline}`].filter(Boolean).join(', ');
+    const body = `${message}${meta ? `\n\n${meta}` : ''}\n\n${name}\n${replyTo}`;
+    const feedback = $('#form-success');
+    if (feedback) feedback.hidden = false;
+    window.location.href = `mailto:yogne.sihouli@iit.ci?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  });
 
-    let activeId = 'accueil';
-    $sections.each(function () {
-      if ($(this).offset().top <= scrollTop + 150) activeId = this.id;
+  // -------------------------------------------------------
+  // 11. Données temps réel : Horloge, Météo, Spotify, GitHub
+  // -------------------------------------------------------
+  const clockEl = $('#live-clock');
+  function updateClock() {
+    if (!clockEl) return;
+    try {
+      clockEl.textContent = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Abidjan', hour: '2-digit', minute: '2-digit' }).format(new Date());
+    } catch {
+      const d = new Date();
+      clockEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+  }
+  updateClock();
+  window.setInterval(updateClock, 15000);
+
+  const weatherEl = $('#live-weather');
+  if (weatherEl) {
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=5.2118&longitude=-3.7388&current=temperature_2m')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        const temp = data?.current?.temperature_2m;
+        if (typeof temp === 'number') {
+          weatherEl.textContent = `${Math.round(temp)} °C`;
+          weatherEl.hidden = false;
+        }
+      })
+      .catch(() => {});
+  }
+
+  const spotifyImg = $('#spotify-live-img');
+  const spotifyBase = 'https://spotify-github-profile.kittinanx.com/api/view?uid=31ptwpvc6oszh5qlbbwx6qcjag2i&cover_image=true&theme=novatorem&show_offline=true&background_color=0d0d0f&interchange=true&profanity=true&hide_remaster=true&bar_color=e4e4e7&bar_color_cover=false';
+  const refreshSpotify = () => { if (spotifyImg) spotifyImg.src = `${spotifyBase}&t=${Date.now()}`; };
+  $('#music-refresh-btn')?.addEventListener('click', refreshSpotify);
+  window.setInterval(refreshSpotify, 60000);
+
+  const ghList = $('#gh-repos');
+  const ghLangs = $('#gh-langs');
+  let ghRepos = null;
+
+  function renderGithub() {
+    if (!ghRepos || !ghList) return;
+    const dateFmt = new Intl.DateTimeFormat(currentLang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    ghList.innerHTML = ghRepos.slice(0, 5).map(r => {
+      const when = r.pushed_at || r.updated_at;
+      const date = when ? `${t('gh.updated')} ${dateFmt.format(new Date(when))}` : '';
+      return `<li><a class="gh-row" href="${escapeHtml(r.html_url)}" target="_blank" rel="noopener noreferrer"><span class="gh-name">${escapeHtml(r.name)}</span><span class="gh-lang">${escapeHtml(r.language || '')}</span><span class="gh-date">${escapeHtml(date)}</span></a></li>`;
+    }).join('');
+
+    const counts = {};
+    ghRepos.forEach(r => { if (r.language) counts[r.language] = (counts[r.language] || 0) + 1; });
+    const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    if (ghLangs && entries.length) {
+      const total = entries.reduce((sum, [, n]) => sum + n, 0);
+      ghLangs.hidden = false;
+      ghLangs.innerHTML = `
+        <div class="gh-lang-bar" role="img" aria-label="${escapeHtml(t('gh.langs'))}">${entries.map(([lang, n], i) => `<span title="${escapeHtml(lang)}" style="flex:${n};opacity:${Math.max(0.3, 1 - i * 0.22)}"></span>`).join('')}</div>
+        <div class="gh-lang-legend">${entries.map(([lang, n]) => `<span>${escapeHtml(lang)} (${n}/${total})</span>`).join('')}</div>`;
+    }
+    setupLineDraw();
+    if (typeof window.ScrollTrigger !== 'undefined') ScrollTrigger.refresh();
+  }
+
+  fetch('https://api.github.com/users/Yh290507/repos?sort=pushed&per_page=30')
+    .then(r => (r.ok ? r.json() : null))
+    .then(repos => {
+      if (!Array.isArray(repos)) return;
+      const own = repos.filter(r => !r.fork);
+      if (!own.length) return;
+      ghRepos = own;
+      renderGithub();
+    })
+    .catch(() => {});
+
+  // -------------------------------------------------------
+  // 12. Panneau de personnalisation (Fais-en le tien)
+  // -------------------------------------------------------
+  const drawer = $('#customizer-drawer');
+  const customToggle = $('#customizer-toggle');
+  function setCustomizer(open) {
+    if (!drawer) return;
+    if (open && mobileMenu?.classList.contains('is-open')) setMobileMenu(false);
+    drawer.hidden = !open;
+    drawer.setAttribute('aria-hidden', String(!open));
+    customToggle?.setAttribute('aria-expanded', String(open));
+  }
+  customToggle?.addEventListener('click', () => setCustomizer(drawer.hidden));
+  $('#close-customizer-btn')?.addEventListener('click', () => setCustomizer(false));
+
+  function setTheme(theme) {
+    html.setAttribute('data-theme', theme);
+    try { localStorage.setItem('yh-theme', theme); } catch {}
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f4f5' : '#000000');
+  }
+
+  const markPreset = value => $$('[data-preset-bg]').forEach(b => b.classList.toggle('is-active', b.dataset.presetBg === value));
+  $$('[data-preset-bg]').forEach(btn => btn.addEventListener('click', () => {
+    const value = btn.dataset.presetBg;
+    markPreset(value);
+    if (value === 'light') {
+      html.style.removeProperty('--bg');
+      setTheme('light');
+    } else {
+      setTheme('dark');
+      html.style.setProperty('--bg', value);
+    }
+  }));
+
+  $$('[data-finish]').forEach(btn => btn.addEventListener('click', () => {
+    $$('[data-finish]').forEach(b => b.classList.remove('is-active'));
+    btn.classList.add('is-active');
+    html.setAttribute('data-finish', btn.dataset.finish);
+  }));
+
+  $$('[data-radius]').forEach(btn => btn.addEventListener('click', () => {
+    $$('[data-radius]').forEach(b => b.classList.remove('is-active'));
+    btn.classList.add('is-active');
+    html.style.setProperty('--card-radius', btn.dataset.radius);
+  }));
+
+  const grainLayer = $('#grain');
+  if (grainLayer) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(128, 128);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.random() * 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    grainLayer.style.backgroundImage = `url(${c.toDataURL('image/png')})`;
+  }
+  $('#grain-slider')?.addEventListener('input', e => {
+    html.style.setProperty('--grain-opacity', (Number(e.target.value) / 400).toFixed(3));
+  });
+
+  $('#reset-customizer-btn')?.addEventListener('click', () => {
+    setTheme('dark');
+    html.removeAttribute('data-finish');
+    html.style.removeProperty('--bg');
+    html.style.setProperty('--card-radius', '20px');
+    html.style.setProperty('--grain-opacity', '0');
+    markPreset('#000000');
+    $$('[data-finish]').forEach((b, i) => b.classList.toggle('is-active', i === 0));
+    $$('[data-radius]').forEach((b, i) => b.classList.toggle('is-active', i === 2));
+    const slider = $('#grain-slider');
+    if (slider) slider.value = '0';
+  });
+
+  // -------------------------------------------------------
+  // 13. Langue & Clavier
+  // -------------------------------------------------------
+  function applyLanguage(lang) {
+    currentLang = lang;
+    html.setAttribute('lang', lang);
+    try { localStorage.setItem('yh-lang', lang); } catch {}
+    const dict = i18n[lang];
+    $$('[data-i18n]').forEach(el => { if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n]; });
+    $$('[data-i18n-html]').forEach(el => { if (dict[el.dataset.i18nHtml]) el.innerHTML = dict[el.dataset.i18nHtml]; });
+    $$('[data-i18n-placeholder]').forEach(el => { if (dict[el.dataset.i18nPlaceholder]) el.setAttribute('placeholder', dict[el.dataset.i18nPlaceholder]); });
+    const langBtn = $('#lang-toggle');
+    if (langBtn) {
+      langBtn.textContent = lang === 'fr' ? 'EN' : 'FR';
+      langBtn.setAttribute('aria-label', lang === 'fr' ? 'Switch to English' : 'Passer en français');
+    }
+    syncToggleLabel();
+    renderAllDemos();
+    renderGithub();
+    setupManifestoScrub();
+    window.requestAnimationFrame(() => {
+      placeIndicator();
+      if (typeof window.ScrollTrigger !== 'undefined') ScrollTrigger.refresh();
     });
-    $navLinks.removeClass('active-link');
-    $navLinks.filter(`[href="#${activeId}"]`).addClass('active-link');
+  }
+  $('#lang-toggle')?.addEventListener('click', () => applyLanguage(currentLang === 'fr' ? 'en' : 'fr'));
 
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (cmdPalette?.hidden) openCmdPalette();
+      else closeCmdPalette();
+      return;
+    }
+    if (event.key === 'Escape') {
+      closeModal();
+      closePdfModal();
+      closeCmdPalette();
+      setCustomizer(false);
+      setMobileMenu(false);
+    }
+    if (event.key === 'Tab' && modal && !modal.hidden) {
+      const focusable = $$('a[href], button:not([disabled])', modalPanel);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
   });
 
-  $('#back-to-top').on('click', function () {
-    $('html, body').animate({ scrollTop: 0 }, 260);
-  });
-
-  $(window).trigger('scroll');
+  // -------------------------------------------------------
+  // Initialisation globale
+  // -------------------------------------------------------
+  applyLanguage(currentLang);
+  initHero3D();
+  initContactGlobe();
+  initScrollMotion();
+  initTimeline();
+  setActiveSection(activeSection);
 });

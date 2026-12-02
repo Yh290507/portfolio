@@ -1,35 +1,32 @@
 # Portfolio de Jean-Horeb Sihouli
 
-Portfolio personnel de Jean-Horeb Sihouli, étudiant en Licence 2 informatique à l’Institut Ivoirien de Technologie (IIT), à Grand-Bassam, en Côte d’Ivoire. Il présente ses domaines d’activité, son parcours, ses projets, ses compétences techniques et son CV.
+Portfolio personnel de Jean-Horeb Sihouli (YH), étudiant en Licence 2 génie logiciel à l’Institut Ivoirien de Technologie (IIT), à Grand-Bassam, en Côte d’Ivoire.
 
 ## Contenu du site
 
-- **Accueil** — présentation et schéma 3D de l’architecture logicielle de BiblioIIT.
-- **Ce que je fais** — développement front-end, architecture logicielle, design UI/UX et conception d’idées d’applications.
-- **Navigation** — menu vers les rubriques du portfolio, adapté aux écrans mobiles.
-- **Projets** — comparateur de prix, application de bibliothèque BiblioIIT et Amazon Web Scraper, avec accès aux dépôts GitHub.
-- **Parcours** — formation à l’IIT, langages et outils utilisés dans les cours et projets.
-- **CV** — présentation numérique du profil avec téléchargement du CV au format PDF.
-- **Contact** — coordonnées et formulaire révélé à la demande, qui prépare un courriel dans l’application de messagerie du visiteur. Le formulaire n’envoie pas de données à un serveur.
+Le site est une seule page qui se parcourt en défilant, avec cinq rubriques : Accueil, À propos, Projets, CV et Contact. Il existe en français et en anglais (bouton `EN` / `FR` dans la navigation).
 
-Les rubriques suivent cet ordre après l’accueil : Parcours, Ce que je fais, Projets, CV et Contact. La grille des projets affiche trois cartes côte à côte sur grand écran, puis s’adapte aux écrans moyens et aux téléphones.
+- **Accueil** : présentation et panneau en direct (heure de Grand-Bassam, météo, dernière écoute Spotify, choix d’ambiance).
+- **À propos** : bio, formation à l’IIT et ce que je fais.
+- **Projets** : trois projets, chacun avec une démo interactive qui utilise des données d’exemple (comparateur de prix, simulation d’un emprunt dans BiblioIIT, formats d’export de l’Amazon Web Scraper), une fenêtre d’architecture et le lien vers le dépôt GitHub.
+- **CV** : bande défilante des technologies (sa vitesse suit le défilement de la page), langues, façon de travailler, téléchargement du PDF et liste des dépôts GitHub récupérée en direct avec l’API publique de GitHub.
+- **Contact** : coordonnées et formulaire révélé à la demande, qui prépare un courriel dans l’application de messagerie du visiteur. Le formulaire n’envoie pas de données à un serveur.
 
 ## Projets présentés
 
-- **Comparateur de prix multi-enseignes** — application Python pour comparer les offres de plusieurs commerces à Abidjan et exporter les résultats.
-- **BiblioIIT** — application de gestion de bibliothèque, organisée autour des services, des règles métier et d’une base SQLite.
-- **Amazon Web Scraper** — projet Python utilisant Selenium pour l’extraction, le nettoyage et l’export de données produit en CSV, JSON et Excel.
+- **Comparateur de prix multi-enseignes** : application Python en MVC qui compare les offres de plusieurs commerces à Abidjan et exporte les résultats.
+- **BiblioIIT** : application de gestion de bibliothèque, organisée autour des services, des règles métier et d’une base SQLite.
+- **Amazon Web Scraper** : projet Python utilisant Selenium pour l’extraction, le nettoyage et l’export de données produit en CSV, JSON et Excel.
 
 ## Technologies et outils
 
 Les icônes de technologies sont fournies par [Devicon](https://devicon.dev/).
 
 - **Langages et web :** Python, C, C#, Java, JavaScript, SQL, HTML5 et CSS3.
-- **Données et outils :** SQL Server, SQLite, Tailwind CSS, Git, GitHub et Visual Studio Code.
+- **Données et outils :** SQL Server, SQLite, MySQL, Tailwind CSS, Git, GitHub et Visual Studio Code.
 - **Méthodes :** MVC, Service-Repository et tests avec Pytest.
 
-Le site est réalisé en HTML, CSS et JavaScript. Tailwind CSS est chargé depuis son CDN et jQuery gère certaines interactions. Le portfolio comprend une introduction courte, des animations d’apparition qui se rejouent au défilement, des cartes en perspective, des rubans de technologies, une trame de constellations en mouvement, une loupe qui colore les lettres près du curseur et une présentation numérique en relief du CV. Les filtres de projets mettent le projet choisi en avant dans une carte horizontale pleine largeur, puis rétablissent la grille lorsqu’on revient à « Tous les projets ». Le formulaire de contact peut être ouvert ou replié et prépare un courriel dans l’application de messagerie du visiteur. Les animations tiennent compte du réglage de réduction des animations du navigateur et les effets de survol sont adaptés aux écrans tactiles. Le portfolio est statique et peut être hébergé sur GitHub Pages.
-
+Le site est écrit en HTML, CSS et JavaScript, avec **Three.js** (sculpture 3D interactive du monogramme `YH` en obsidienne avec particules et impulsion au clic), **GSAP + ScrollTrigger** (ouverture masquée du titre, tracé des filets au scroll, volets `clip-path`, déclaration illuminée mot par mot, galerie horizontale épinglée avec parallaxe et décodage de métriques) et **Lenis** (défilement inertiel synchronisé). Les polices (`Cormorant Garamond`, `IBM Plex Sans`, `JetBrains Mono`) viennent de Google Fonts. Il inclut aussi un aperçu PDF intégré du CV en modale, une palette clavier discrète `Ctrl + K` / `⌘ + K`, le switch `FR / EN` et le panneau « Fais-en le tien ». Le portfolio est statique et prêt pour GitHub Pages.
 ## Vidéo explicative du portfolio
 
 [Voir la vidéo de présentation et d’explication du portfolio](https://www.loom.com/share/935c01332efd401e9c461b861e5672fb).
