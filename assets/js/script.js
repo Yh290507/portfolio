@@ -1600,7 +1600,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setMobileMenu(open) {
     if (!burger || !mobileMenu) return;
-    if (open) setCustomizer(false);
+    if (open) {
+      setCustomizer(false);
+      header?.classList.remove('is-hidden');
+    }
     burger.setAttribute('aria-expanded', String(open));
     burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
     burger.classList.toggle('is-open', open);
@@ -1636,10 +1639,15 @@ document.addEventListener('DOMContentLoaded', () => {
     placeIndicator();
   }
 
+  let lastScrollY = window.scrollY;
+  let navJumpUntil = 0;
+
   function goToSection(targetId) {
     const target = document.getElementById(targetId);
     if (!target) return;
     setMobileMenu(false);
+    navJumpUntil = performance.now() + 1250;
+    header?.classList.remove('is-hidden');
     let docTop = 0;
     for (let node = target; node; node = node.offsetParent) docTop += node.offsetTop;
     let top = docTop - (window.innerWidth >= 920 ? 80 : 64);
@@ -1656,11 +1664,25 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function updateActiveOnScroll() {
-    header?.classList.toggle('is-scrolled', window.scrollY > 10);
-    const mid = window.scrollY + window.innerHeight * 0.38;
+    const y = window.scrollY;
+    header?.classList.toggle('is-scrolled', y > 18);
+
+    // Smart Sticky : masque la barre à la descente, la réaffiche dès qu'on remonte
+    const drawerOpen = drawer && !drawer.hidden;
+    const menuOpen = mobileMenu?.classList.contains('is-open');
+    const headerFocused = header && header.contains(document.activeElement);
+    if (menuOpen || drawerOpen || headerFocused || y <= 90) {
+      header?.classList.remove('is-hidden');
+    } else if (performance.now() > navJumpUntil) {
+      if (y > lastScrollY + 4) header?.classList.add('is-hidden');
+      else if (y < lastScrollY - 4) header?.classList.remove('is-hidden');
+    }
+    lastScrollY = y;
+
+    const mid = y + window.innerHeight * 0.38;
     let current = 'accueil';
     $$('.scene').forEach(sec => {
-      const top = sec.getBoundingClientRect().top + window.scrollY;
+      const top = sec.getBoundingClientRect().top + y;
       if (mid >= top) current = sec.dataset.scene;
     });
     if (current !== activeSection) setActiveSection(current);
@@ -1888,7 +1910,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const customToggle = $('#customizer-toggle');
   function setCustomizer(open) {
     if (!drawer) return;
-    if (open && mobileMenu?.classList.contains('is-open')) setMobileMenu(false);
+    if (open) {
+      if (mobileMenu?.classList.contains('is-open')) setMobileMenu(false);
+      header?.classList.remove('is-hidden');
+    }
     drawer.hidden = !open;
     drawer.setAttribute('aria-hidden', String(!open));
     customToggle?.setAttribute('aria-expanded', String(open));
