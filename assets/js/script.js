@@ -21,7 +21,9 @@ document.addEventListener('DOMContentLoaded', () => {
       'nav.contact': 'Contact',
       'nav.menuLabel': 'Navigation',
       'hero.avail': 'Disponible pour un stage, Grand-Bassam',
-      'hero.title': '<span class="mask-line"><span class="title-line">Je transforme</span></span><span class="mask-line"><span class="title-line">les données en</span></span><span class="mask-line"><span class="title-line title-soft">outils utiles.</span></span>',
+      'hero.title': '<span class="mask-line"><span class="title-line">Je transforme</span></span><span class="mask-line"><span class="title-line">les données en</span></span><span class="mask-line"><span id="hero-zoom-line" class="title-line title-soft"><span id="hero-zoom-o">o</span>utils utiles.</span></span>',
+      'hero.tileHour': 'HEURE',
+      'footer.backTop': 'Retour en haut ↑',
       'hero.desc': "Jean-Horeb Sihouli, étudiant en génie logiciel à l'Institut Ivoirien de Technologie. Applications Python, collecte de données et interfaces web.",
       'hero.ctaProjects': 'Explorer les projets',
       'hero.ctaCv': 'Télécharger le CV',
@@ -161,7 +163,9 @@ document.addEventListener('DOMContentLoaded', () => {
       'nav.contact': 'Contact',
       'nav.menuLabel': 'Navigation',
       'hero.avail': 'Open to an internship, Grand-Bassam',
-      'hero.title': '<span class="mask-line"><span class="title-line">Turning raw</span></span><span class="mask-line"><span class="title-line">data into</span></span><span class="mask-line"><span class="title-line title-soft">useful tools.</span></span>',
+      'hero.title': '<span class="mask-line"><span class="title-line">Turning raw</span></span><span class="mask-line"><span class="title-line">data into</span></span><span class="mask-line"><span id="hero-zoom-line" class="title-line title-soft">useful t<span id="hero-zoom-o">o</span>ols.</span></span>',
+      'hero.tileHour': 'HOUR',
+      'footer.backTop': 'Back to top ↑',
       'hero.desc': 'Jean-Horeb Sihouli, software engineering student at Institut Ivoirien de Technologie. Python applications, data collection and web interfaces.',
       'hero.ctaProjects': 'Explore projects',
       'hero.ctaCv': 'Download resume',
@@ -396,9 +400,10 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // -------------------------------------------------------
-  // 3. Scène 3D Three.js : Monogramme YH sculpté en obsidienne
+  // 3. Scène Hero WebGL : Faisceau lumineux vertical monochrome + 1 400 particules
   // -------------------------------------------------------
   let hero3dScrollProgress = 0;
+  let globeScrollProgress = 0;
 
   function initHero3D() {
     const canvas = $('#hero-3d');
@@ -422,134 +427,209 @@ document.addEventListener('DOMContentLoaded', () => {
       showFallback();
       return;
     }
+    renderer.autoClear = false;
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-    camera.position.set(0, 0, 9.2);
+    const bgScene = new THREE.Scene();
+    const bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    const group = new THREE.Group();
-    scene.add(group);
-
-    // Matériau obsidienne sombre métallique qui accroche la lumière du curseur
-    const obsidianMat = new THREE.MeshStandardMaterial({
-      color: 0x16161b,
-      metalness: 0.92,
-      roughness: 0.18
-    });
-
-    const wireMat = new THREE.MeshStandardMaterial({
-      color: 0xd4d4dc,
-      metalness: 0.95,
-      roughness: 0.22,
-      transparent: true,
-      opacity: 0.45
-    });
-
-    // Construire le monogramme 3D "YH" par géométrie extrudée (aucun fichier font JSON externe requis)
-    const extrudeOpts = {
-      depth: 0.36,
-      bevelEnabled: true,
-      bevelSegments: 4,
-      steps: 1,
-      bevelSize: 0.045,
-      bevelThickness: 0.045
+    const beamUniforms = {
+      uTime: { value: 0 },
+      uResolution: { value: new THREE.Vector2(1440, 900) },
+      uMouse: { value: new THREE.Vector2(0, 0) },
+      uPulse: { value: 0 },
+      uLight: { value: 0 }
     };
 
-    // Lettre Y (polygone architectural net)
-    const yShape = new THREE.Shape();
-    yShape.moveTo(-1.85, 1.35);
-    yShape.lineTo(-1.35, 1.35);
-    yShape.lineTo(-0.85, 0.28);
-    yShape.lineTo(-0.35, 1.35);
-    yShape.lineTo(0.15, 1.35);
-    yShape.lineTo(-0.62, -0.15);
-    yShape.lineTo(-0.62, -1.35);
-    yShape.lineTo(-1.08, -1.35);
-    yShape.lineTo(-1.08, -0.15);
-    yShape.closePath();
-
-    // Lettre H
-    const hShape = new THREE.Shape();
-    hShape.moveTo(0.45, 1.35);
-    hShape.lineTo(0.92, 1.35);
-    hShape.lineTo(0.92, 0.22);
-    hShape.lineTo(1.78, 0.22);
-    hShape.lineTo(1.78, 1.35);
-    hShape.lineTo(2.25, 1.35);
-    hShape.lineTo(2.25, -1.35);
-    hShape.lineTo(1.78, -1.35);
-    hShape.lineTo(1.78, -0.22);
-    hShape.lineTo(0.92, -0.22);
-    hShape.lineTo(0.92, -1.35);
-    hShape.lineTo(0.45, -1.35);
-    hShape.closePath();
-
-    const yMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(yShape, extrudeOpts), obsidianMat);
-    const hMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(hShape, extrudeOpts), obsidianMat);
-    yMesh.position.set(-0.2, 0, -0.18);
-    hMesh.position.set(-0.2, 0, -0.18);
-    group.add(yMesh, hMesh);
-
-    // Anneaux métalliques orbitaux sculpturaux autour du monogramme
-    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.018, 16, 120), wireMat);
-    ring1.rotation.set(Math.PI * 0.38, Math.PI * 0.14, 0);
-    group.add(ring1);
-
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.35, 0.012, 16, 120), wireMat);
-    ring2.rotation.set(-Math.PI * 0.28, -Math.PI * 0.22, Math.PI * 0.12);
-    group.add(ring2);
-
-    // Particules 3D subtiles en profondeur autour de YH
-    const pCount = 90;
-    const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount; i++) {
-      const r = 3.2 + Math.random() * 4.2;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      pPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      pPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.72;
-      pPos[i * 3 + 2] = r * Math.cos(phi) * 0.85;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({
-      color: 0xffffff,
-      size: 0.036,
+    const beamMat = new THREE.ShaderMaterial({
+      uniforms: beamUniforms,
       transparent: true,
-      opacity: 0.55
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec2 uResolution;
+        uniform vec2 uMouse;
+        uniform float uPulse;
+        uniform float uLight;
+        varying vec2 vUv;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        void main() {
+          vec2 uv = vUv;
+          float aspect = uResolution.x / max(1.0, uResolution.y);
+          float centerX = 0.52 + uMouse.x * 0.032;
+          float dx = (uv.x - centerX) * aspect;
+
+          float n1 = noise(vec2(dx * 5.0, uv.y * 3.8 - uTime * 0.45));
+          float n2 = noise(vec2(dx * 11.0 + 3.1, uv.y * 7.2 - uTime * 0.85));
+          float veil = 0.72 + 0.28 * (n1 * 0.65 + n2 * 0.35);
+
+          float yFade = smoothstep(1.02, 0.22, uv.y) * smoothstep(0.0, 0.16, uv.y);
+          float coreBeam = exp(-abs(dx) * 34.0) * yFade;
+          float midBeam = exp(-abs(dx) * 9.5) * yFade * veil;
+          float wideAura = exp(-abs(dx) * 2.8) * smoothstep(1.0, 0.08, uv.y) * 0.42;
+
+          float floorY = 0.14;
+          float dyFloor = uv.y - floorY;
+          float horizonLine = exp(-abs(dyFloor) * 26.0) * exp(-abs(dx) * 1.35);
+          float horizonGlow = exp(-pow(dyFloor * 5.2, 2.0)) * exp(-abs(dx) * 0.95);
+          float impact = exp(-length(vec2(dx * 1.4, (uv.y - floorY) * 3.2)) * 4.4);
+
+          float intensity =
+            (wideAura * 0.42 + horizonGlow * 0.36) +
+            (midBeam * 0.62 + horizonLine * 0.56 + impact * 0.52) +
+            (coreBeam * (0.9 + uPulse * 0.45) + impact * 0.68);
+
+          float edgeMask = 1.0 - smoothstep(0.22, 0.9, abs(uv.x - 0.5) * 1.35);
+          intensity *= mix(0.28, 1.0, edgeMask);
+
+          vec3 darkCol = vec3(0.95, 0.96, 0.98) * intensity;
+          vec3 lightCol = vec3(0.06, 0.06, 0.08);
+          float alpha = uLight > 0.5 ? clamp(intensity * 0.2, 0.0, 0.24) : clamp(intensity, 0.0, 1.0);
+          vec3 outCol = mix(darkCol, lightCol, uLight);
+          gl_FragColor = vec4(outCol, alpha);
+        }
+      `
     });
-    const particles = new THREE.Points(pGeo, pMat);
-    group.add(particles);
+    bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), beamMat));
 
-    // Éclairage dynamique : lumière ambiante faible + rim light + lampe torche liée à la souris
-    scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+    const pScene = new THREE.Scene();
+    const pCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    pCamera.position.set(0, 0, 8);
 
-    const rimLight = new THREE.DirectionalLight(0xe4e4ec, 1.4);
-    rimLight.position.set(-5, 4, 3);
-    scene.add(rimLight);
+    const pCount = 1400;
+    const positions = new Float32Array(pCount * 3);
+    const scales = new Float32Array(pCount);
+    const seeds = new Float32Array(pCount);
+    const kinds = new Float32Array(pCount);
 
-    const fillLight = new THREE.DirectionalLight(0x9ca3af, 0.7);
-    fillLight.position.set(5, -4, 2);
-    scene.add(fillLight);
+    for (let i = 0; i < pCount; i++) {
+      seeds[i] = Math.random();
+      if (i < 750) {
+        const spread = (Math.random() - 0.5) * (Math.random() < 0.7 ? 0.85 : 2.8);
+        positions[i * 3] = spread;
+        positions[i * 3 + 1] = -2.6 + Math.random() * 5.8;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 2.2;
+        scales[i] = 1.1 + Math.random() * 2.2;
+        kinds[i] = 1.0;
+      } else {
+        positions[i * 3] = (Math.random() - 0.5) * 12.5;
+        positions[i * 3 + 1] = -2.35 + (Math.random() - 0.5) * 0.95;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 3.5;
+        scales[i] = 0.9 + Math.random() * 1.9;
+        kinds[i] = 0.0;
+      }
+    }
 
-    const cursorLight = new THREE.PointLight(0xffffff, 3.4, 18);
-    cursorLight.position.set(0, 0, 5.2);
-    scene.add(cursorLight);
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    pGeo.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
+    pGeo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+    pGeo.setAttribute('aKind', new THREE.BufferAttribute(kinds, 1));
 
-    // Positionnement décalé sur desktop pour équilibrer la titraille
-    let baseScale = 1;
-    let introScale = 0.72;
+    const pUniforms = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uMouse: { value: new THREE.Vector2(99, 99) },
+      uPulse: { value: 0 },
+      uLight: { value: 0 }
+    };
+
+    const pMat = new THREE.ShaderMaterial({
+      uniforms: pUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      vertexShader: `
+        attribute float aScale;
+        attribute float aSeed;
+        attribute float aKind;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        uniform vec2 uMouse;
+        uniform float uPulse;
+        varying float vAlpha;
+
+        void main() {
+          vec3 pos = position;
+          if (aKind > 0.5) {
+            float speed = 0.22 + aSeed * 0.34;
+            pos.y = mod(pos.y + uTime * speed + 2.6, 5.8) - 2.6;
+            pos.x += sin(uTime * 0.8 + aSeed * 6.28) * 0.14;
+          } else {
+            pos.y += sin(uTime * 0.7 + aSeed * 12.0) * 0.08;
+            pos.x += cos(uTime * 0.25 + aSeed * 6.28) * 0.12;
+          }
+
+          vec2 diff = pos.xy - uMouse;
+          float d = length(diff);
+          float push = smoothstep(2.1, 0.0, d);
+          if (push > 0.001) {
+            vec2 dir = d > 0.0001 ? diff / d : vec2(0.0, 1.0);
+            pos.xy += dir * push * 0.42;
+            pos.z += push * 0.45;
+          }
+          if (uPulse > 0.001) {
+            pos.xy += normalize(pos.xy + vec2(0.0001)) * uPulse * 0.22;
+          }
+
+          vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(aScale * uPixelRatio * (8.5 / max(1.0, -mv.z)), 1.5, 24.0);
+
+          float twinkle = 0.5 + 0.5 * sin(uTime * (1.5 + aSeed * 2.2) + aSeed * 20.0);
+          float centerFade = 1.0 - smoothstep(2.8, 6.2, abs(pos.x));
+          vAlpha = twinkle * (0.42 + 0.58 * centerFade) * (0.72 + uPulse * 0.35);
+        }
+      `,
+      fragmentShader: `
+        uniform float uLight;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float glow = exp(-d * 6.4);
+          vec3 col = mix(vec3(0.92, 0.93, 0.96), vec3(0.1, 0.1, 0.12), uLight);
+          float a = uLight > 0.5 ? glow * vAlpha * 0.34 : glow * vAlpha * 0.78;
+          gl_FragColor = vec4(col, a);
+        }
+      `
+    });
+    pScene.add(new THREE.Points(pGeo, pMat));
+
     function resize() {
       const wrap = $('#hero-canvas-wrap');
       if (!wrap) return;
       const w = wrap.clientWidth || window.innerWidth;
       const h = wrap.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const pr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(pr);
       renderer.setSize(w, h, false);
-      group.position.x = w >= 920 ? 2.45 : 0;
-      baseScale = w >= 920 ? 0.95 : w >= 640 ? 0.72 : 0.54;
+      beamUniforms.uResolution.value.set(w, h);
+      pUniforms.uPixelRatio.value = pr;
+      pCamera.aspect = w / h;
+      pCamera.updateProjectionMatrix();
     }
     resize();
     window.addEventListener('resize', resize);
@@ -558,8 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let targetY = 0;
     let curX = 0;
     let curY = 0;
-    let spinAngle = 0;
-    let spinVel = 0;
+    let pulseEnergy = 0;
     let heroVisible = true;
 
     if (canHover) {
@@ -570,10 +649,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }, { passive: true });
     }
 
-    // Impulsion de rotation interactive au clic dans l'espace libre du Hero
     $('#accueil')?.addEventListener('click', e => {
       if (e.target.closest('a, button, .hero-spotify-card')) return;
-      spinVel += 0.24;
+      pulseEnergy = 1;
     });
 
     if ('IntersectionObserver' in window) {
@@ -583,35 +661,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
-      if (!heroVisible) return;
+      if (!heroVisible || document.hidden) return;
       const elapsed = clock.getElapsedTime();
       curX += (targetX - curX) * 0.06;
       curY += (targetY - curY) * 0.06;
-      introScale += (1 - introScale) * 0.055;
-      spinAngle += spinVel;
-      spinVel *= 0.945;
+      pulseEnergy *= 0.92;
+      if (pulseEnergy < 0.005) pulseEnergy = 0;
 
-      // Couleur adaptée si le visiteur active le mode clair
-      const isLight = html.getAttribute('data-theme') === 'light';
-      obsidianMat.color.setHex(isLight ? 0xd4d4dc : 0x16161b);
-      wireMat.color.setHex(isLight ? 0xa1a1aa : 0xd4d4dc);
-      pMat.color.setHex(isLight ? 0x27272a : 0xffffff);
-      pMat.opacity = isLight ? 0.32 : 0.55;
+      const isLight = html.getAttribute('data-theme') === 'light' ? 1 : 0;
+      beamUniforms.uTime.value = elapsed;
+      beamUniforms.uMouse.value.set(curX, curY);
+      beamUniforms.uPulse.value = pulseEnergy;
+      beamUniforms.uLight.value = isLight;
 
-      group.scale.setScalar(baseScale * introScale);
-      group.rotation.y = curX * 0.45 + Math.sin(elapsed * 0.35) * 0.14 + hero3dScrollProgress * 0.9 + spinAngle;
-      group.rotation.x = -curY * 0.32 + Math.cos(elapsed * 0.25) * 0.08;
-      group.position.y = Math.sin(elapsed * 0.7) * 0.12 - hero3dScrollProgress * 1.1;
+      const aspect = pCamera.aspect || 1;
+      pUniforms.uTime.value = elapsed;
+      pUniforms.uMouse.value.set(curX * 3.3 * aspect, curY * 3.3);
+      pUniforms.uPulse.value = pulseEnergy;
+      pUniforms.uLight.value = isLight;
 
-      ring1.rotation.z = elapsed * 0.12 + spinAngle * 0.35;
-      ring2.rotation.z = -elapsed * 0.09 - spinAngle * 0.25;
-      particles.rotation.y = elapsed * 0.05;
-      particles.rotation.x = elapsed * 0.02;
-
-      cursorLight.position.x = curX * 5.5 + (window.innerWidth >= 920 ? 2.45 : 0);
-      cursorLight.position.y = curY * 3.8;
-
-      renderer.render(scene, camera);
+      renderer.clear();
+      renderer.render(bgScene, bgCamera);
+      renderer.clearDepth();
+      renderer.render(pScene, pCamera);
     }
     animate();
   }
@@ -742,6 +814,8 @@ document.addEventListener('DOMContentLoaded', () => {
     cursorLight.position.set(-2.2, 0, 5.2);
     scene.add(cursorLight);
 
+    let baseGlobeScale = 1.05;
+    let targetGlobeX = -2.25;
     function resize() {
       const w = wrap.clientWidth || window.innerWidth;
       const h = wrap.clientHeight || window.innerHeight;
@@ -749,9 +823,10 @@ document.addEventListener('DOMContentLoaded', () => {
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
-      group.position.x = w >= 920 ? -2.25 : 0;
-      const s = w >= 920 ? 1.05 : w >= 640 ? 0.82 : 0.68;
-      group.scale.setScalar(s);
+      targetGlobeX = w >= 920 ? -2.25 : 0;
+      baseGlobeScale = w >= 920 ? 1.05 : w >= 640 ? 0.82 : 0.68;
+      group.position.x = targetGlobeX;
+      group.scale.setScalar(baseGlobeScale);
     }
     resize();
     window.addEventListener('resize', resize);
@@ -810,18 +885,23 @@ document.addEventListener('DOMContentLoaded', () => {
       pMat.color.setHex(isLight ? 0x52525b : 0xffffff);
       pMat.opacity = isLight ? 0.28 : 0.48;
 
-      group.rotation.y = elapsed * 0.18 + curX * 0.45 + spinAngle;
-      group.rotation.x = 0.2 - curY * 0.32 + Math.cos(elapsed * 0.28) * 0.06;
-      group.position.y = Math.sin(elapsed * 0.7) * 0.1;
+      // Piste 2 : Zoom orbital 3D au scroll jusqu'à verrouiller Grand-Bassam face au visiteur
+      const gEase = 1 - Math.pow(1 - globeScrollProgress, 3);
+      group.scale.setScalar(baseGlobeScale * (0.62 + gEase * 0.38));
+      group.position.x = targetGlobeX * gEase;
+      group.rotation.y = (-1.55 * (1 - gEase)) + Math.sin(elapsed * 0.16) * 0.18 * gEase + curX * 0.42 + spinAngle;
+      group.rotation.x = 0.12 - curY * 0.28 + Math.cos(elapsed * 0.28) * 0.05;
+      group.position.y = Math.sin(elapsed * 0.7) * 0.08;
 
       ring1.rotation.z = elapsed * 0.12 + spinAngle * 0.35;
       ring2.rotation.z = -elapsed * 0.09 - spinAngle * 0.25;
       particles.rotation.y = -elapsed * 0.05;
 
-      const pulse = 1 + Math.sin(elapsed * 2.4) * 0.18;
+      const pulse = (0.8 + gEase * 0.45) + Math.sin(elapsed * 2.4) * 0.18;
       pinHalo.scale.setScalar(pulse);
+      pinHalo.material.opacity = 0.25 + gEase * 0.6;
 
-      cursorLight.position.x = curX * 5.2 + (window.innerWidth >= 920 ? -2.25 : 0);
+      cursorLight.position.x = curX * 5.2 + targetGlobeX * gEase;
       cursorLight.position.y = curY * 3.8;
 
       renderer.render(scene, camera);
@@ -1127,31 +1207,216 @@ document.addEventListener('DOMContentLoaded', () => {
     setupManifestoScrub();
     if (reduceMotion) return;
 
-    // 5a. Ouverture cinématique du Hero (Split-Line Mask + Volet Spotify)
-    const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    heroTl
-      .from('#hero-title .title-line', { yPercent: 115, duration: 1.05, stagger: 0.13 }, 0.08)
-      .from('.hero-top-row', { y: 14, opacity: 0, duration: 0.8 }, 0.12)
-      .from('.hero-left-foot', { y: 22, opacity: 0, duration: 0.85 }, 0.38)
-      .fromTo('.hero-spotify-card',
-        { clipPath: 'inset(100% 0% 0% 0% round 20px)', y: 18 },
-        { clipPath: 'inset(0% 0% 0% 0% round 20px)', y: 0, duration: 1.0, ease: 'power3.out' },
-        0.46
-      );
+    // 5a. Effet 1 : Ouverture du site (000 -> 100 + rideau YH) puis apparition Hero
+    const runHeroEntrance = (delayOffset = 0.08) => {
+      const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      heroTl
+        .from('#hero-title .title-line', { yPercent: 115, duration: 1.0, stagger: 0.12 }, delayOffset)
+        .from('.hero-top-row', { y: 14, opacity: 0, duration: 0.75 }, delayOffset + 0.05)
+        .from('.hero-desc, .hero-actions', { y: 20, opacity: 0, duration: 0.8, stagger: 0.08 }, delayOffset + 0.28)
+        .from('.t-tile', { y: 16, opacity: 0, duration: 0.65, stagger: 0.06 }, delayOffset + 0.34)
+        .fromTo('.hero-spotify-card',
+          { clipPath: 'inset(100% 0% 0% 0% round 20px)', y: 18 },
+          { clipPath: 'inset(0% 0% 0% 0% round 20px)', y: 0, duration: 0.95, ease: 'power3.out' },
+          delayOffset + 0.42
+        );
+    };
 
-    // 5b. Scrub Hero au défilement (profondeur 3D + titre)
-    gsap.to('#hero-title', {
-      y: -70,
-      opacity: 0.18,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: '#accueil',
+    const introEl = $('#site-intro');
+    if (introEl && !html.classList.contains('intro-done')) {
+      const countEl = $('#intro-count');
+      const barEl = $('#intro-bar');
+      const yhEl = $('#intro-yh');
+      const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const easeOut = t => 1 - Math.pow(1 - t, 3);
+      const duration = 1450;
+      const startTime = performance.now() + 140;
+      const stepIntro = now => {
+        const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+        const e = easeInOut(t);
+        if (countEl) countEl.textContent = String(Math.round(e * 100)).padStart(3, '0');
+        if (barEl) barEl.style.width = `calc((100% - clamp(40px, 8vw, 88px)) * ${e.toFixed(4)})`;
+        if (yhEl) yhEl.style.clipPath = `inset(0 ${((1 - easeOut(Math.min(1, t * 1.4))) * 100).toFixed(1)}% 0 0)`;
+        if (t < 1) {
+          requestAnimationFrame(stepIntro);
+        } else {
+          window.setTimeout(() => {
+            introEl.classList.add('is-split');
+            runHeroEntrance(0.18);
+          }, 180);
+          window.setTimeout(() => {
+            html.classList.add('intro-done');
+            try { sessionStorage.setItem('yh-intro-seen', '1'); } catch {}
+          }, 1300);
+        }
+      };
+      requestAnimationFrame(stepIntro);
+    } else {
+      runHeroEntrance(0.08);
+    }
+
+    // 5b. Effet 2 : Hero -> À propos (Plongée dans le « o » sur Desktop >= 920px, glissement doux sur Mobile)
+    const mmHero = gsap.matchMedia();
+    mmHero.add('(min-width: 920px)', () => {
+      const heroSec = $('#accueil');
+      const heroInner = $('.hero-inner', heroSec || document);
+      const heroFades = $$('.hero-top-row, .hero-desc, .hero-actions, .hero-col-right, .scroll-cue', heroSec || document);
+      if (!heroSec) return;
+
+      let originX = 0, originY = 0, cx = 0, cy = 0;
+      const measureO = () => {
+        const zoomLine = $('#hero-zoom-line');
+        const zoomO = $('#hero-zoom-o');
+        if (!zoomLine || !zoomO) return;
+        const prev = zoomLine.style.transform;
+        zoomLine.style.transform = 'none';
+        const sr = heroSec.getBoundingClientRect();
+        const lr = zoomLine.getBoundingClientRect();
+        const orr = zoomO.getBoundingClientRect();
+        originX = orr.left - lr.left + orr.width * 0.5;
+        originY = orr.top - lr.top + orr.height * 0.58;
+        cx = orr.left - sr.left + orr.width * 0.5;
+        cy = orr.top - sr.top + orr.height * 0.58;
+        zoomLine.style.transformOrigin = `${originX.toFixed(1)}px ${originY.toFixed(1)}px`;
+        zoomLine.style.transform = prev;
+      };
+      measureO();
+      window.addEventListener('resize', measureO);
+
+      const st = ScrollTrigger.create({
+        trigger: heroSec,
         start: 'top top',
-        end: 'bottom top',
-        scrub: 0.9,
-        onUpdate: self => { hero3dScrollProgress = self.progress; }
-      }
+        end: '+=95%',
+        pin: true,
+        scrub: 0.75,
+        invalidateOnRefresh: true,
+        onRefresh: measureO,
+        onUpdate: self => {
+          const p = self.progress;
+          hero3dScrollProgress = p;
+          heroSec.classList.toggle('is-zooming', p > 0.04);
+
+          const zoomLine = $('#hero-zoom-line');
+          const otherLines = $$('#hero-title .title-line').filter(el => el !== zoomLine);
+          const fadeA = Math.max(0, Math.min(1, (p - 0.03) / 0.24));
+          otherLines.forEach((el, i) => {
+            el.style.opacity = String((1 - fadeA).toFixed(3));
+            el.style.transform = `translateY(${(-(36 - i * 8) * fadeA).toFixed(1)}px)`;
+          });
+          heroFades.forEach(el => {
+            el.style.opacity = String((1 - fadeA * 1.15).toFixed(3));
+          });
+
+          if (zoomLine) {
+            const z = Math.max(0, Math.min(1, (p - 0.14) / 0.72));
+            const easeZ = z < 0.5 ? 4 * z * z * z : 1 - Math.pow(-2 * z + 2, 3) / 2;
+            const sc = 1 + Math.pow(z, 2.7) * 52;
+            const mv = Math.min(1, easeZ * 1.45);
+            const tx = (window.innerWidth * 0.5 - cx) * mv;
+            const ty = (window.innerHeight * 0.5 - cy) * mv;
+            zoomLine.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+            zoomLine.style.opacity = String((1 - Math.max(0, (z - 0.78) / 0.22)).toFixed(3));
+          }
+          if (heroInner) heroInner.style.pointerEvents = p > 0.35 ? 'none' : '';
+        }
+      });
+
+      return () => {
+        window.removeEventListener('resize', measureO);
+        st.kill();
+        heroSec.classList.remove('is-zooming');
+        const zoomLine = $('#hero-zoom-line');
+        if (zoomLine) { zoomLine.style.transform = ''; zoomLine.style.opacity = ''; }
+        $$('#hero-title .title-line').forEach(el => { el.style.transform = ''; el.style.opacity = ''; });
+        heroFades.forEach(el => { el.style.opacity = ''; });
+        if (heroInner) heroInner.style.pointerEvents = '';
+      };
     });
+
+    mmHero.add('(max-width: 919px)', () => {
+      const tween = gsap.to('#hero-title', {
+        y: -48,
+        opacity: 0.25,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '#accueil',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 0.85,
+          onUpdate: self => { hero3dScrollProgress = self.progress; }
+        }
+      });
+      return () => { tween.scrollTrigger?.kill(); tween.kill(); };
+    });
+
+    // 5b-bis. Effet 3 : Grands titres de sections du contour creux au plein au scroll
+    $$('.fill-title').forEach(title => {
+      gsap.fromTo(title,
+        { '--fill-p': '0%' },
+        {
+          '--fill-p': '100%',
+          ease: 'none',
+          scrollTrigger: {
+            trigger: title,
+            start: 'top 86%',
+            end: 'top 38%',
+            scrub: 0.65
+          }
+        }
+      );
+    });
+
+    // 5b-ter. Piste 2 : Zoom orbital 3D du Globe Contact vers Grand-Bassam
+    ScrollTrigger.create({
+      trigger: '#contact',
+      start: 'top bottom',
+      end: 'center center',
+      scrub: 0.9,
+      onUpdate: self => { globeScrollProgress = self.progress; }
+    });
+
+    // 5b-quater. Effet 6 : Feuille Contact qui se soulève sur la signature géante JEAN-HOREB
+    const footerSig = $('#footer-signature');
+    const stageEl = $('#stage');
+    const footerEl = $('#site-footer');
+    if (footerSig && footerEl) {
+      footerSig.innerHTML = 'JEAN-HOREB'.split('').map(ch => `<span>${ch}</span>`).join('');
+      const sigLetters = $$('span', footerSig);
+
+      const fitFooterSig = () => {
+        footerSig.style.justifyContent = 'flex-start';
+        footerSig.style.fontSize = '100px';
+        const natural = footerSig.scrollWidth;
+        const avail = footerSig.clientWidth;
+        if (natural > 0 && avail > 0) {
+          footerSig.style.fontSize = `${Math.floor((avail / natural) * 100 * 0.97)}px`;
+        }
+        footerSig.style.justifyContent = 'space-between';
+      };
+      fitFooterSig();
+      window.addEventListener('resize', fitFooterSig);
+      if ('ResizeObserver' in window) new ResizeObserver(fitFooterSig).observe(footerSig);
+      if (document.fonts?.ready) document.fonts.ready.then(fitFooterSig);
+
+      ScrollTrigger.create({
+        trigger: footerEl,
+        start: 'top bottom',
+        end: 'bottom bottom',
+        scrub: 0.55,
+        onUpdate: self => {
+          const p = self.progress;
+          if (stageEl) {
+            stageEl.style.setProperty('--sheet-r', `${(p * 32).toFixed(1)}px`);
+            stageEl.style.setProperty('--sheet-shadow', (p * 0.55).toFixed(3));
+          }
+          sigLetters.forEach((sp, i) => {
+            const local = Math.max(0, Math.min(1, (p - i * 0.045) / 0.45));
+            const ease = 1 - Math.pow(1 - local, 3);
+            sp.style.transform = `translateY(${((1 - ease) * 105).toFixed(1)}%)`;
+          });
+        }
+      });
+    }
 
     // 5c. Tracé des filets (Line Draw) sur À propos, CV et GitHub
     setupLineDraw();
@@ -1832,28 +2097,36 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------
   // 11. Données temps réel : Horloge, Météo, Spotify, GitHub
   // -------------------------------------------------------
-  const clockEl = $('#live-clock');
+  const tileHour = $('#tile-hour');
+  const tileMin = $('#tile-min');
+  const footerClock = $('#footer-clock');
   function updateClock() {
-    if (!clockEl) return;
+    let hh = '--';
+    let mm = '--';
     try {
-      clockEl.textContent = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Abidjan', hour: '2-digit', minute: '2-digit' }).format(new Date());
+      const parts = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Abidjan', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date());
+      hh = parts.find(p => p.type === 'hour')?.value || '--';
+      mm = parts.find(p => p.type === 'minute')?.value || '--';
     } catch {
       const d = new Date();
-      clockEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      hh = String(d.getHours()).padStart(2, '0');
+      mm = String(d.getMinutes()).padStart(2, '0');
     }
+    if (tileHour) tileHour.textContent = hh;
+    if (tileMin) tileMin.textContent = mm;
+    if (footerClock) footerClock.textContent = `${hh}:${mm} · Grand-Bassam`;
   }
   updateClock();
   window.setInterval(updateClock, 15000);
 
-  const weatherEl = $('#live-weather');
-  if (weatherEl) {
+  const tileTemp = $('#tile-temp');
+  if (tileTemp) {
     fetch('https://api.open-meteo.com/v1/forecast?latitude=5.2118&longitude=-3.7388&current=temperature_2m')
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         const temp = data?.current?.temperature_2m;
         if (typeof temp === 'number') {
-          weatherEl.textContent = `${Math.round(temp)} °C`;
-          weatherEl.hidden = false;
+          tileTemp.textContent = `${Math.round(temp)}°`;
         }
       })
       .catch(() => {});

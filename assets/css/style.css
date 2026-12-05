@@ -105,6 +105,83 @@ ul, ol { list-style: none; }
 .skip-link:focus { left: 12px; }
 
 /* =========================================================
+   EFFET 1 : OUVERTURE DU SITE (COMPTEUR + RIDEAU YH SCINDÉ)
+   ========================================================= */
+.site-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  pointer-events: auto;
+}
+html.intro-done .site-intro { display: none; }
+.site-intro.is-split { pointer-events: none; }
+
+.intro-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  background: var(--text);
+  transition: transform 1.05s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.intro-top { top: 0; }
+.intro-bot { bottom: 0; }
+.site-intro.is-split .intro-top { transform: translateY(-101%); }
+.site-intro.is-split .intro-bot { transform: translateY(101%); }
+
+.intro-ui {
+  position: absolute;
+  inset: 0;
+  color: var(--bg);
+  transition: opacity 0.28s ease;
+}
+.site-intro.is-split .intro-ui { opacity: 0; }
+
+.intro-yh {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-size: clamp(4.6rem, 12vw, 7.6rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  clip-path: inset(0 100% 0 0);
+}
+.intro-count {
+  position: absolute;
+  left: clamp(20px, 4vw, 44px);
+  bottom: 36px;
+  font-family: var(--font-display);
+  font-size: clamp(3.4rem, 8vw, 5.4rem);
+  font-weight: 500;
+  line-height: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+.intro-meta {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.68;
+}
+.intro-tl { top: 26px; left: clamp(20px, 4vw, 44px); }
+.intro-tr { top: 26px; right: clamp(20px, 4vw, 44px); }
+.intro-br { bottom: 42px; right: clamp(20px, 4vw, 44px); }
+.intro-bar-bg,
+.intro-bar-fg {
+  position: absolute;
+  left: clamp(20px, 4vw, 44px);
+  bottom: 22px;
+  height: 1px;
+  background: currentColor;
+}
+.intro-bar-bg { right: clamp(20px, 4vw, 44px); opacity: 0.2; }
+.intro-bar-fg { width: 0; }
+
+/* =========================================================
    PIÈCE NOIRE + FAISCEAU LAMPE TORCHE DU CURSEUR
    ========================================================= */
 .room-stage {
@@ -358,11 +435,15 @@ html[data-theme="light"] .site-header.is-scrolled {
     pointer-events: none;
   }
   .site-header.is-scrolled {
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.45) 70%, transparent 100%);
+    background: rgba(0, 0, 0, 0.86);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     box-shadow: none;
   }
   html[data-theme="light"] .site-header.is-scrolled {
-    background: linear-gradient(180deg, rgba(245, 244, 240, 0.92) 0%, rgba(245, 244, 240, 0.55) 70%, transparent 100%);
+    background: rgba(244, 244, 245, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     box-shadow: none;
   }
   body.mobile-menu-open .site-header {
@@ -554,11 +635,26 @@ html[data-theme="light"] .mobile-menu-watermark {
   color: var(--text-faint);
 }
 
-/* Profondeur subtile sur la page derrière le menu mobile ouvert */
+/* Effet 3 : Grands titres de section (contour creux -> plein au scroll) */
+.fill-title {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--text-faint);
+  background-image: linear-gradient(90deg, var(--text) var(--fill-p, 0%), transparent var(--fill-p, 0%));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Profondeur subtile sur la page derrière le menu mobile ouvert + Feuille Effet 6 */
 .stage {
   position: relative;
-  z-index: 2;
-  transition: transform 0.5s var(--ease), opacity 0.4s ease;
+  z-index: 3;
+  background: var(--bg);
+  border-radius: 0 0 var(--sheet-r, 0px) var(--sheet-r, 0px);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, var(--sheet-shadow, 0));
+  transition: transform 0.5s var(--ease), opacity 0.4s ease, background-color 0.45s var(--ease);
+}
+html[data-theme="light"] .stage {
+  box-shadow: 0 24px 56px rgba(0, 0, 0, calc(var(--sheet-shadow, 0) * 0.22));
 }
 body.mobile-menu-open .stage {
   transform: scale(0.95);
@@ -658,7 +754,7 @@ html[data-finish="flat"] .glass-surface {
 }
 
 /* =========================================================
-   SCÈNE 1 : HERO + 3D THREE.JS + TITRE GÉANT SERIF
+   SCÈNE 1 : HERO — FAISCEAU LUMINEUX WEBGL MONOCHROME
    ========================================================= */
 .hero {
   position: relative;
@@ -666,7 +762,7 @@ html[data-finish="flat"] .glass-surface {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(var(--header-h) + 34px) 0 36px;
+  padding: calc(var(--header-h) + 28px) 0 32px;
   overflow: hidden;
 }
 
@@ -678,7 +774,7 @@ html[data-finish="flat"] .glass-surface {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.42;
+  opacity: 0.88;
 }
 @media (min-width: 920px) {
   .hero-canvas-wrap { opacity: 1; }
@@ -688,13 +784,13 @@ html[data-finish="flat"] .glass-surface {
   height: 100%;
   display: block;
 }
-.hero-3d-fallback {
-  font-family: var(--font-display);
-  font-size: clamp(11rem, 28vw, 24rem);
-  font-weight: 600;
-  color: var(--soft);
-  letter-spacing: -0.04em;
-  user-select: none;
+.hero-beam-fallback {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 36% 68% at 50% 45%, rgba(255, 255, 255, 0.14), transparent 72%);
+}
+html[data-theme="light"] .hero-beam-fallback {
+  background: radial-gradient(ellipse 36% 68% at 50% 45%, rgba(9, 9, 11, 0.08), transparent 72%);
 }
 
 .hero-inner {
@@ -704,7 +800,7 @@ html[data-finish="flat"] .glass-surface {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 32px;
+  gap: 28px;
 }
 
 .hero-top-row {
@@ -713,7 +809,7 @@ html[data-finish="flat"] .glass-surface {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
+  padding-top: 8px;
 }
 .hero-status {
   display: inline-flex;
@@ -728,26 +824,33 @@ html[data-finish="flat"] .glass-surface {
   height: 1px;
   background: var(--text-muted);
 }
-.hero-live-strip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 14px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.hero-clock { color: var(--text); font-weight: 500; }
 
-.hero-center {
+.hero-split {
   margin-block: auto;
-  padding: 20px 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 36px;
+  align-items: end;
+  padding: 18px 0 10px;
+}
+@media (min-width: 920px) {
+  .hero-split {
+    grid-template-columns: minmax(0, 1.32fr) minmax(300px, 360px);
+    gap: 56px;
+    align-items: end;
+  }
+}
+
+.hero-col-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .hero-title {
   font-family: var(--font-display);
   font-weight: 500;
-  font-size: clamp(3.3rem, 9.8vw, 9.4rem);
+  font-size: clamp(3.1rem, 8.2vw, 7.6rem);
   line-height: 0.94;
   letter-spacing: -0.03em;
 }
@@ -757,17 +860,15 @@ html[data-finish="flat"] .glass-surface {
   padding-bottom: 0.08em;
   margin-bottom: -0.08em;
 }
-.title-line { display: block; will-change: transform; }
-.title-soft { opacity: 0.56; }
-
-.hero-bottom-row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 28px;
-  align-items: end;
+.hero.is-zooming .mask-line:last-child {
+  overflow: visible;
 }
+.title-line { display: block; will-change: transform, opacity; }
+.title-soft { color: var(--text-muted); }
+#hero-zoom-line { display: inline-block; }
 
 .hero-desc {
+  margin-top: 26px;
   max-width: 470px;
   font-size: 16.5px;
   font-weight: 300;
@@ -777,14 +878,64 @@ html[data-finish="flat"] .glass-surface {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 22px;
+  margin-top: 24px;
 }
+
+/* Colonne droite allégée : 4 tuiles télémétrie + carte Spotify */
+.hero-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.telemetry-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.t-tile {
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+}
+.t-tile strong {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.t-tile span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+}
+.t-tile.is-accent {
+  background: var(--btn-bg);
+  border-color: var(--btn-bg);
+}
+.t-tile.is-accent strong,
+.t-tile.is-accent span {
+  color: var(--btn-fg);
+}
+.t-tile.is-accent span { opacity: 0.72; }
 
 .hero-spotify-card {
   padding: 16px 18px;
-  max-width: 360px;
   width: 100%;
-  justify-self: start;
 }
 .live-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .live-tools { display: inline-flex; gap: 6px; }
@@ -1693,19 +1844,73 @@ html[data-theme="light"] .globe-coords { text-shadow: none; }
 .form-msg[hidden] { display: none; }
 
 /* =========================================================
-   PIED DE PAGE, MODALE & PERSONNALISATION
+   EFFET 6 : PIED DE PAGE RÉVÉLÉ + SIGNATURE JEAN-HOREB
    ========================================================= */
 .site-footer {
-  position: relative;
-  z-index: 2;
-  padding: 28px 0 38px;
-  border-top: 1px solid var(--border);
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: #08080a;
+  padding: 56px 0 32px;
   font-size: 14px;
   color: var(--text-muted);
 }
-.footer-inner { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.footer-yh { color: var(--text); font-family: var(--font-display); font-size: 18px; }
-.footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+html[data-theme="light"] .site-footer {
+  background: #e9e8e3;
+}
+.footer-reveal-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.footer-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 22px;
+}
+.footer-back-top {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+}
+.footer-back-top:hover { color: var(--text); }
+
+.footer-signature {
+  display: flex;
+  justify-content: space-between;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 0.86;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  white-space: nowrap;
+  padding-bottom: 0.06em;
+  user-select: none;
+}
+.footer-signature span {
+  display: inline-block;
+  transform: translateY(105%);
+  will-change: transform;
+}
+
+.footer-bottom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.footer-yh { color: var(--text); font-family: var(--font-display); font-size: 18px; margin-right: 6px; }
+.footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
 .footer-links a:hover { color: var(--text); }
 .footer-kbd-btn {
   padding: 3px 8px;
@@ -2000,6 +2205,9 @@ html[data-theme="light"] .globe-coords { text-shadow: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .site-intro { display: none !important; }
+  .fill-title { --fill-p: 100%; }
+  .footer-signature span { transform: none !important; }
   .m-word { opacity: 1 !important; }
   .tl-content { opacity: 1 !important; transform: none !important; filter: none !important; }
   .tl-year { --fill: 100%; transform: none !important; -webkit-text-stroke-color: var(--text) !important; }

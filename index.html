@@ -7,13 +7,17 @@
   <meta name="theme-color" content="#000000">
   <title>YH — Jean-Horeb Sihouli</title>
 
-  <!-- Appliquer le thème sauvegardé avant le premier rendu -->
+  <!-- Appliquer le thème sauvegardé et l'état d'intro avant le premier rendu -->
   <script>
     (function () {
       try {
         var saved = localStorage.getItem('yh-theme');
         if (saved === 'light' || saved === 'dark') {
           document.documentElement.setAttribute('data-theme', saved);
+        }
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce || sessionStorage.getItem('yh-intro-seen') === '1') {
+          document.documentElement.classList.add('intro-done');
         }
       } catch (e) {}
     })();
@@ -31,6 +35,21 @@
 </head>
 <body>
   <a class="skip-link" href="#stage">Aller au contenu</a>
+
+  <!-- Effet 1 : Ouverture éditoriale (compteur 000 -> 100 + rideau YH scindé) -->
+  <div id="site-intro" class="site-intro" aria-hidden="true">
+    <div class="intro-half intro-top"></div>
+    <div class="intro-half intro-bot"></div>
+    <div class="intro-ui">
+      <span class="intro-meta intro-tl">Portfolio 2026</span>
+      <span class="intro-meta intro-tr">Grand-Bassam, CI</span>
+      <span id="intro-yh" class="intro-yh">YH</span>
+      <span id="intro-count" class="intro-count">000</span>
+      <span class="intro-meta intro-br">Jean-Horeb Sihouli</span>
+      <span class="intro-bar-bg"></span>
+      <span id="intro-bar" class="intro-bar-fg"></span>
+    </div>
+  </div>
 
   <!-- Pièce noire éclairée par la lampe torche du curseur -->
   <div class="room-stage" aria-hidden="true">
@@ -146,35 +165,28 @@
   <main id="stage" class="stage">
 
     <!-- ======================================================= -->
-    <!-- SCÈNE 1 : ACCUEIL + MONOGRAMME 3D OBSIDIENNE            -->
+    <!-- SCÈNE 1 : ACCUEIL — FAISCEAU LUMINEUX WEBGL MONOCHROME  -->
     <!-- ======================================================= -->
     <section id="accueil" class="scene hero" data-scene="accueil" aria-label="Accueil">
-      <!-- Scène WebGL Three.js en arrière-plan du Hero -->
+      <!-- Scène WebGL Three.js : Faisceau vertical volumétrique + horizon de particules -->
       <div class="hero-canvas-wrap" id="hero-canvas-wrap" aria-hidden="true">
         <canvas id="hero-3d"></canvas>
-        <!-- Repli sculptural si WebGL est indisponible ou sur réduction d'animations -->
-        <div class="hero-3d-fallback" id="hero-3d-fallback" hidden>YH</div>
+        <div class="hero-beam-fallback" id="hero-3d-fallback" hidden></div>
       </div>
 
       <div class="container hero-inner">
         <div class="hero-top-row">
           <p class="hero-status" data-i18n="hero.avail">Disponible pour un stage, Grand-Bassam</p>
-          <div class="hero-live-strip" aria-label="Heure et météo en direct">
-            <span id="live-clock" class="hero-clock">--:--</span>
-            <span id="live-weather" class="hero-weather" hidden></span>
-          </div>
         </div>
 
-        <div class="hero-center">
-          <h1 class="hero-title lit-text" id="hero-title" data-i18n-html="hero.title">
-            <span class="mask-line"><span class="title-line">Je transforme</span></span>
-            <span class="mask-line"><span class="title-line">les données en</span></span>
-            <span class="mask-line"><span class="title-line title-soft">outils utiles.</span></span>
-          </h1>
-        </div>
+        <div class="hero-split">
+          <div class="hero-col-left">
+            <h1 class="hero-title" id="hero-title" data-i18n-html="hero.title">
+              <span class="mask-line"><span class="title-line">Je transforme</span></span>
+              <span class="mask-line"><span class="title-line">les données en</span></span>
+              <span class="mask-line"><span id="hero-zoom-line" class="title-line title-soft"><span id="hero-zoom-o">o</span>utils utiles.</span></span>
+            </h1>
 
-        <div class="hero-bottom-row">
-          <div class="hero-left-foot">
             <p class="hero-desc" data-i18n="hero.desc">
               Jean-Horeb Sihouli, étudiant en génie logiciel à l'Institut Ivoirien de Technologie. Applications Python, collecte de données et interfaces web.
             </p>
@@ -184,19 +196,40 @@
             </div>
           </div>
 
-          <!-- Widget Spotify compact intégré -->
-          <div class="hero-spotify-card glass-surface curtain-surface">
-            <div class="live-head">
-              <span class="live-label" data-i18n="live.music">Dernière écoute</span>
-              <span class="live-tools">
-                <button id="music-refresh-btn" class="mini-icon-btn" type="button" aria-label="Actualiser Spotify" title="Actualiser">↻</button>
-                <a href="https://spotify-github-profile.kittinanx.com/api/view?uid=31ptwpvc6oszh5qlbbwx6qcjag2i&redirect=true" target="_blank" rel="noopener noreferrer" class="mini-icon-btn" aria-label="Ouvrir sur Spotify" title="Spotify">↗</a>
-              </span>
+          <!-- Colonne droite allégée : 4 tuiles temps réel + carte Spotify -->
+          <div class="hero-col-right">
+            <div class="telemetry-tiles" aria-label="Heure locale, météo et niveau">
+              <div class="t-tile">
+                <strong id="tile-hour">--</strong>
+                <span data-i18n="hero.tileHour">HEURE</span>
+              </div>
+              <div class="t-tile">
+                <strong id="tile-min">--</strong>
+                <span>MIN</span>
+              </div>
+              <div class="t-tile">
+                <strong id="tile-temp">--°</strong>
+                <span>BASSAM</span>
+              </div>
+              <div class="t-tile is-accent">
+                <strong>L2</strong>
+                <span>IIT</span>
+              </div>
             </div>
-            <a href="https://spotify-github-profile.kittinanx.com/api/view?uid=31ptwpvc6oszh5qlbbwx6qcjag2i&redirect=true" target="_blank" rel="noopener noreferrer" class="spotify-live-link" aria-label="Dernière écoute Spotify">
-              <img id="spotify-live-img" class="spotify-live-img" loading="lazy" alt="Dernière écoute Spotify"
-                src="https://spotify-github-profile.kittinanx.com/api/view?uid=31ptwpvc6oszh5qlbbwx6qcjag2i&cover_image=true&theme=novatorem&show_offline=true&background_color=0d0d0f&interchange=true&profanity=true&hide_remaster=true&bar_color=e4e4e7&bar_color_cover=false">
-            </a>
+
+            <div class="hero-spotify-card glass-surface curtain-surface">
+              <div class="live-head">
+                <span class="live-label" data-i18n="live.music">Dernière écoute</span>
+                <span class="live-tools">
+                  <button id="music-refresh-btn" class="mini-icon-btn" type="button" aria-label="Actualiser Spotify" title="Actualiser">↻</button>
+                  <a href="https://spotify-github-profile.kittinanx.com/api/view?uid=31ptwpvc6oszh5qlbbwx6qcjag2i&redirect=true" target="_blank" rel="noopener noreferrer" class="mini-icon-btn" aria-label="Ouvrir sur Spotify" title="Spotify">↗</a>
+                </span>
+              </div>
+              <a href="https://spotify-github-profile.kittinanx.com/api/view?uid=31ptwpvc6oszh5qlbbwx6qcjag2i&redirect=true" target="_blank" rel="noopener noreferrer" class="spotify-live-link" aria-label="Dernière écoute Spotify">
+                <img id="spotify-live-img" class="spotify-live-img" loading="lazy" alt="Dernière écoute Spotify"
+                  src="https://spotify-github-profile.kittinanx.com/api/view?uid=31ptwpvc6oszh5qlbbwx6qcjag2i&cover_image=true&theme=novatorem&show_offline=true&background_color=0d0d0f&interchange=true&profanity=true&hide_remaster=true&bar_color=e4e4e7&bar_color_cover=false">
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -223,7 +256,7 @@
         <div class="timeline-section" id="parcours-timeline" aria-label="Évolution et parcours">
           <div class="timeline-header scrub-rise">
             <div>
-              <h2 class="section-title lit-text" data-i18n="tl.heading">Mon évolution</h2>
+              <h2 class="section-title fill-title" data-i18n="tl.heading">Mon évolution</h2>
               <p class="section-sub" data-i18n="tl.sub">De mes premières lignes en L1 jusqu'au génie logiciel en L2, et le cap sur 2027.</p>
             </div>
             <span class="timeline-counter" id="timeline-counter" aria-live="polite">00 / 04</span>
@@ -322,7 +355,7 @@
 
         <div class="about-grid">
           <div class="about-identity scrub-rise">
-            <h2 class="section-title lit-text" data-i18n="about.title">À propos</h2>
+            <h2 class="section-title fill-title" data-i18n="about.title">À propos</h2>
             <p class="about-bio" data-i18n="about.bio">
               Je suis étudiant en deuxième année de génie logiciel à l'IIT, à Grand-Bassam. Je travaille surtout sur des outils Python orientés données, des architectures propres (MVC, service et dépôt) et des sites web sur mesure.
             </p>
@@ -369,7 +402,7 @@
         <div class="projects-hud container">
           <div class="projects-hud-left">
             <div class="projects-hud-title-row">
-              <h2 class="hud-title" data-i18n="projects.title">Projets choisis</h2>
+              <h2 class="hud-title fill-title" data-i18n="projects.title">Projets choisis</h2>
               <span class="hud-swipe-cue mobile-only" data-i18n="projects.swipe">Glisse ↔</span>
             </div>
             <span class="hud-hint" data-i18n="projects.hint">Défile pour traverser les trois démos</span>
@@ -498,7 +531,7 @@
     <section id="cv" class="scene section" data-scene="cv" aria-label="CV">
       <div class="container">
         <header class="section-head scrub-rise">
-          <h2 class="section-title lit-text" data-i18n="cv.title">Curriculum Vitae</h2>
+          <h2 class="section-title fill-title" data-i18n="cv.title">Curriculum Vitae</h2>
           <p class="section-sub" data-i18n="cv.sub">Formation, langues, stack technique et activité réelle sur GitHub.</p>
         </header>
       </div>
@@ -584,7 +617,7 @@
 
       <div class="container contact-grid">
         <div class="contact-left scrub-rise">
-          <h2 class="contact-heading lit-text" data-i18n="contact.title">Parlons de votre projet</h2>
+          <h2 class="contact-heading fill-title" data-i18n="contact.title">Parlons de votre projet</h2>
           <p class="contact-lead" data-i18n="contact.sub">Une idée d'application, un besoin en données ou une offre de stage ? Écrivez-moi directement.</p>
 
           <div class="contact-meta-row">
@@ -649,14 +682,26 @@
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span><strong class="footer-yh">YH</strong> © 2026 Jean-Horeb Sihouli</span>
-      <span class="footer-links">
-        <a href="https://github.com/Yh290507" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="mailto:yogne.sihouli@iit.ci">yogne.sihouli@iit.ci</a>
-        <button id="footer-cmd-hint" type="button" class="footer-kbd-btn" aria-label="Ouvrir la palette de commandes">Ctrl K</button>
-      </span>
+  <!-- Effet 6 : Pied de page révélé sous la feuille Contact avec signature géante JEAN-HOREB -->
+  <footer class="site-footer" id="site-footer">
+    <div class="container footer-reveal-inner">
+      <div class="footer-top-bar">
+        <div class="footer-links">
+          <a href="https://github.com/Yh290507" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="mailto:yogne.sihouli@iit.ci">E-mail</a>
+          <a href="assets/docs/cv.pdf" target="_blank" rel="noopener noreferrer">CV</a>
+          <button id="footer-cmd-hint" type="button" class="footer-kbd-btn" aria-label="Ouvrir la palette de commandes">Ctrl K</button>
+        </div>
+        <a href="#accueil" class="footer-back-top" data-nav="accueil" data-i18n="footer.backTop">Retour en haut ↑</a>
+      </div>
+
+      <div id="footer-signature" class="footer-signature" aria-label="Jean-Horeb"></div>
+
+      <div class="footer-bottom-bar" id="footer-bottom-bar">
+        <span><strong class="footer-yh">YH</strong> © 2026 Jean-Horeb Sihouli</span>
+        <span>5.21° N, 3.74° W · Grand-Bassam</span>
+        <span id="footer-clock">--:--</span>
+      </div>
     </div>
   </footer>
 
