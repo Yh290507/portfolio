@@ -775,9 +775,26 @@ html[data-finish="flat"] .glass-surface {
   align-items: center;
   justify-content: center;
   opacity: 0.88;
+  will-change: opacity;
 }
 @media (min-width: 920px) {
   .hero-canvas-wrap { opacity: 1; }
+}
+.hero-zoom-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+}
+.hero-zoom-svg text {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  fill: var(--text-muted);
 }
 #hero-3d {
   width: 100%;

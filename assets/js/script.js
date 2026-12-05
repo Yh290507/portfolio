@@ -485,24 +485,25 @@ document.addEventListener('DOMContentLoaded', () => {
           float n2 = noise(vec2(dx * 11.0 + 3.1, uv.y * 7.2 - uTime * 0.85));
           float veil = 0.72 + 0.28 * (n1 * 0.65 + n2 * 0.35);
 
-          float yFade = smoothstep(1.02, 0.22, uv.y) * smoothstep(0.0, 0.16, uv.y);
-          float coreBeam = exp(-abs(dx) * 34.0) * yFade;
-          float midBeam = exp(-abs(dx) * 9.5) * yFade * veil;
-          float wideAura = exp(-abs(dx) * 2.8) * smoothstep(1.0, 0.08, uv.y) * 0.42;
+          float yFade = smoothstep(0.98, 0.26, uv.y) * smoothstep(0.08, 0.28, uv.y);
+          float coreBeam = exp(-abs(dx) * 38.0) * yFade;
+          float midBeam = exp(-abs(dx) * 11.5) * yFade * veil;
+          float wideAura = exp(-abs(dx) * 3.6) * yFade * 0.28;
 
-          float floorY = 0.14;
+          float floorY = 0.22;
           float dyFloor = uv.y - floorY;
-          float horizonLine = exp(-abs(dyFloor) * 26.0) * exp(-abs(dx) * 1.35);
-          float horizonGlow = exp(-pow(dyFloor * 5.2, 2.0)) * exp(-abs(dx) * 0.95);
-          float impact = exp(-length(vec2(dx * 1.4, (uv.y - floorY) * 3.2)) * 4.4);
+          float horizonLine = exp(-abs(dyFloor) * 34.0) * exp(-abs(dx) * 1.85);
+          float horizonGlow = exp(-pow(dyFloor * 9.5, 2.0)) * exp(-abs(dx) * 1.6);
+          float impact = exp(-length(vec2(dx * 1.8, (uv.y - floorY) * 4.2)) * 5.2);
 
           float intensity =
-            (wideAura * 0.42 + horizonGlow * 0.36) +
-            (midBeam * 0.62 + horizonLine * 0.56 + impact * 0.52) +
-            (coreBeam * (0.9 + uPulse * 0.45) + impact * 0.68);
+            (wideAura * 0.36 + horizonGlow * 0.28) +
+            (midBeam * 0.56 + horizonLine * 0.42 + impact * 0.45) +
+            (coreBeam * (0.88 + uPulse * 0.42) + impact * 0.56);
 
-          float edgeMask = 1.0 - smoothstep(0.22, 0.9, abs(uv.x - 0.5) * 1.35);
-          intensity *= mix(0.28, 1.0, edgeMask);
+          float edgeMask = 1.0 - smoothstep(0.2, 0.85, abs(uv.x - 0.5) * 1.45);
+          float bottomMask = smoothstep(0.0, 0.2, uv.y);
+          intensity *= mix(0.22, 1.0, edgeMask) * bottomMask;
 
           vec3 darkCol = vec3(0.95, 0.96, 0.98) * intensity;
           vec3 lightCol = vec3(0.06, 0.06, 0.08);
@@ -1255,78 +1256,104 @@ document.addEventListener('DOMContentLoaded', () => {
       runHeroEntrance(0.08);
     }
 
-    // 5b. Effet 2 : Hero -> À propos (Plongée dans le « o » sur Desktop >= 920px, glissement doux sur Mobile)
+    // 5b. Effet 2 : Hero -> À propos (Plongée vectorielle SVG ultra-nette dans le « o » sur Desktop >= 920px)
     const mmHero = gsap.matchMedia();
     mmHero.add('(min-width: 920px)', () => {
       const heroSec = $('#accueil');
       const heroInner = $('.hero-inner', heroSec || document);
+      const canvasWrap = $('#hero-canvas-wrap');
+      const zoomSvg = $('#hero-zoom-svg');
+      const zoomSvgText = $('#hero-zoom-svg-text');
       const heroFades = $$('.hero-top-row, .hero-desc, .hero-actions, .hero-col-right, .scroll-cue', heroSec || document);
-      if (!heroSec) return;
+      if (!heroSec || !zoomSvg || !zoomSvgText) return;
 
-      let originX = 0, originY = 0, cx = 0, cy = 0;
+      let secW = window.innerWidth, secH = window.innerHeight;
+      let ox = secW * 0.2, oy = secH * 0.5;
+
       const measureO = () => {
         const zoomLine = $('#hero-zoom-line');
         const zoomO = $('#hero-zoom-o');
         if (!zoomLine || !zoomO) return;
-        const prev = zoomLine.style.transform;
-        zoomLine.style.transform = 'none';
         const sr = heroSec.getBoundingClientRect();
         const lr = zoomLine.getBoundingClientRect();
         const orr = zoomO.getBoundingClientRect();
-        originX = orr.left - lr.left + orr.width * 0.5;
-        originY = orr.top - lr.top + orr.height * 0.58;
-        cx = orr.left - sr.left + orr.width * 0.5;
-        cy = orr.top - sr.top + orr.height * 0.58;
-        zoomLine.style.transformOrigin = `${originX.toFixed(1)}px ${originY.toFixed(1)}px`;
-        zoomLine.style.transform = prev;
+        secW = sr.width || window.innerWidth;
+        secH = sr.height || window.innerHeight;
+        ox = orr.left - sr.left + orr.width * 0.5;
+        oy = orr.top - sr.top + orr.height * 0.56;
+
+        const fs = parseFloat(window.getComputedStyle(zoomLine).fontSize) || 96;
+        zoomSvgText.textContent = zoomLine.textContent || 'outils utiles.';
+        zoomSvgText.setAttribute('x', (lr.left - sr.left).toFixed(2));
+        zoomSvgText.setAttribute('y', (lr.top - sr.top + fs * 0.77).toFixed(2));
+        zoomSvgText.setAttribute('font-size', `${fs.toFixed(2)}px`);
+        zoomSvg.setAttribute('viewBox', `0 0 ${secW.toFixed(1)} ${secH.toFixed(1)}`);
       };
       measureO();
       window.addEventListener('resize', measureO);
+      if (document.fonts?.ready) document.fonts.ready.then(measureO);
 
       const st = ScrollTrigger.create({
         trigger: heroSec,
         start: 'top top',
-        end: '+=95%',
+        end: '+=90%',
         pin: true,
-        scrub: 0.75,
+        scrub: 0.65,
         invalidateOnRefresh: true,
         onRefresh: measureO,
         onUpdate: self => {
           const p = self.progress;
           hero3dScrollProgress = p;
-          heroSec.classList.toggle('is-zooming', p > 0.04);
+
+          // Le faisceau lumineux WebGL disparaît immédiatement dès le début du zoom
+          if (canvasWrap) {
+            const beamOp = Math.max(0, 1 - p * 6.5);
+            canvasWrap.style.opacity = String(beamOp.toFixed(3));
+          }
 
           const zoomLine = $('#hero-zoom-line');
           const otherLines = $$('#hero-title .title-line').filter(el => el !== zoomLine);
-          const fadeA = Math.max(0, Math.min(1, (p - 0.03) / 0.24));
+          const fadeA = Math.max(0, Math.min(1, (p - 0.01) / 0.18));
           otherLines.forEach((el, i) => {
             el.style.opacity = String((1 - fadeA).toFixed(3));
-            el.style.transform = `translateY(${(-(36 - i * 8) * fadeA).toFixed(1)}px)`;
+            el.style.transform = `translateY(${(-(34 - i * 8) * fadeA).toFixed(1)}px)`;
           });
           heroFades.forEach(el => {
-            el.style.opacity = String((1 - fadeA * 1.15).toFixed(3));
+            el.style.opacity = String((1 - fadeA * 1.25).toFixed(3));
           });
 
-          if (zoomLine) {
-            const z = Math.max(0, Math.min(1, (p - 0.14) / 0.72));
+          // Passage propre au calque vectoriel SVG haute résolution (zéro flou à n'importe quel zoom)
+          if (p <= 0.02) {
+            if (zoomLine) zoomLine.style.opacity = '';
+            zoomSvg.style.opacity = '0';
+            zoomSvg.setAttribute('viewBox', `0 0 ${secW.toFixed(1)} ${secH.toFixed(1)}`);
+          } else {
+            if (zoomLine) zoomLine.style.opacity = '0';
+            const z = Math.max(0, Math.min(1, (p - 0.04) / 0.84));
             const easeZ = z < 0.5 ? 4 * z * z * z : 1 - Math.pow(-2 * z + 2, 3) / 2;
-            const sc = 1 + Math.pow(z, 2.7) * 52;
-            const mv = Math.min(1, easeZ * 1.45);
-            const tx = (window.innerWidth * 0.5 - cx) * mv;
-            const ty = (window.innerHeight * 0.5 - cy) * mv;
-            zoomLine.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
-            zoomLine.style.opacity = String((1 - Math.max(0, (z - 0.78) / 0.22)).toFixed(3));
+            const scale = 1 + Math.pow(z, 2.4) * 38;
+            const vw = secW / scale;
+            const vh = secH / scale;
+            const mv = Math.min(1, easeZ * 1.5);
+            const anchorX = (ox / secW) * (1 - mv) + 0.5 * mv;
+            const anchorY = (oy / secH) * (1 - mv) + 0.5 * mv;
+            const vx = ox - vw * anchorX;
+            const vy = oy - vh * anchorY;
+            zoomSvg.setAttribute('viewBox', `${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
+            zoomSvg.style.opacity = String((1 - Math.max(0, (z - 0.82) / 0.18)).toFixed(3));
           }
-          if (heroInner) heroInner.style.pointerEvents = p > 0.35 ? 'none' : '';
+
+          if (heroInner) heroInner.style.pointerEvents = p > 0.25 ? 'none' : '';
         }
       });
 
       return () => {
         window.removeEventListener('resize', measureO);
         st.kill();
-        heroSec.classList.remove('is-zooming');
+        if (canvasWrap) canvasWrap.style.opacity = '';
+        zoomSvg.style.opacity = '0';
         const zoomLine = $('#hero-zoom-line');
-        if (zoomLine) { zoomLine.style.transform = ''; zoomLine.style.opacity = ''; }
+        if (zoomLine) zoomLine.style.opacity = '';
         $$('#hero-title .title-line').forEach(el => { el.style.transform = ''; el.style.opacity = ''; });
         heroFades.forEach(el => { el.style.opacity = ''; });
         if (heroInner) heroInner.style.pointerEvents = '';
