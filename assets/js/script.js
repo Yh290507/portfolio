@@ -1168,11 +1168,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (row.dataset.lineBound === '1') return;
       row.dataset.lineBound = '1';
       gsap.fromTo(row,
-        { '--line-scale': 0, y: 16, opacity: 0.18 },
+        { '--line-scale': 0 },
         {
           '--line-scale': 1,
-          y: 0,
-          opacity: 1,
           ease: 'power2.out',
           scrollTrigger: {
             trigger: row,
@@ -1182,6 +1180,45 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
       );
+    });
+  }
+
+  function setupStaggerCascades() {
+    if (reduceMotion || typeof window.gsap === 'undefined' || typeof window.ScrollTrigger === 'undefined') return;
+    const groups = [
+      { container: '.rule-list', items: '.rule-row', stagger: 0.09 },
+      { container: '.cv-actions', items: ':scope > *', stagger: 0.085 },
+      { container: '#gh-repos', items: ':scope > li', stagger: 0.08 },
+      { container: '.gh-lang-legend', items: ':scope > span', stagger: 0.055 },
+      { container: '.contact-meta-row', items: ':scope > div', stagger: 0.1 },
+      { container: '.social-circles', items: '.social-circle', stagger: 0.08 }
+    ];
+
+    groups.forEach(({ container, items, stagger }) => {
+      $$(container).forEach(group => {
+        if (group.dataset.cascadeBound === '1') return;
+        const targets = $$(items, group);
+        if (!targets.length) return;
+        group.dataset.cascadeBound = '1';
+
+        gsap.fromTo(targets,
+          { y: 20, scale: 0.96, opacity: 0 },
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.68,
+            stagger,
+            ease: 'power3.out',
+            clearProps: 'transform',
+            scrollTrigger: {
+              trigger: group,
+              start: 'top 88%',
+              once: true
+            }
+          }
+        );
+      });
     });
   }
 
@@ -1215,7 +1252,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .from('#hero-title .title-line', { yPercent: 115, duration: 1.0, stagger: 0.12 }, delayOffset)
         .from('.hero-top-row', { y: 14, opacity: 0, duration: 0.75 }, delayOffset + 0.05)
         .from('.hero-desc, .hero-actions', { y: 20, opacity: 0, duration: 0.8, stagger: 0.08 }, delayOffset + 0.28)
-        .from('.t-tile', { y: 16, opacity: 0, duration: 0.65, stagger: 0.06 }, delayOffset + 0.34)
+        .from('.t-tile', { y: 18, scale: 0.94, opacity: 0, duration: 0.68, stagger: 0.075, ease: 'power3.out', clearProps: 'transform' }, delayOffset + 0.34)
         .fromTo('.hero-spotify-card',
           { clipPath: 'inset(100% 0% 0% 0% round 20px)', y: 18 },
           { clipPath: 'inset(0% 0% 0% 0% round 20px)', y: 0, duration: 0.95, ease: 'power3.out' },
@@ -1445,8 +1482,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // 5c. Tracé des filets (Line Draw) sur À propos, CV et GitHub
+    // 5c. Tracé des filets (Line Draw) + Cascade rythmée (Stagger Cascade)
     setupLineDraw();
+    setupStaggerCascades();
 
     // 5d. Volet photographique (clip-path) sur la carte CV
     $$('.cv-download.curtain-surface').forEach(el => {
@@ -2189,6 +2227,12 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="gh-lang-legend">${entries.map(([lang, n]) => `<span>${escapeHtml(lang)} (${n}/${total})</span>`).join('')}</div>`;
     }
     setupLineDraw();
+    if (ghList) delete ghList.dataset.cascadeBound;
+    if (ghLangs) {
+      const legend = $('.gh-lang-legend', ghLangs);
+      if (legend) delete legend.dataset.cascadeBound;
+    }
+    setupStaggerCascades();
     if (typeof window.ScrollTrigger !== 'undefined') ScrollTrigger.refresh();
   }
 
